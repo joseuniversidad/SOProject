@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Editar' if contacto else 'Agregar' }} Contacto - AgendaPro{% endblock %}
+
+{% block content %}
+
+<!-- DUPLICADO ALERT -->
+<div id="dup-alert" class="flash flash-warning" style="display:none">
+    ⚠️ Posible contacto duplicado: <span id="dup-info"></span>
+</div>
+
+<!-- ══ HERO ══ -->
+<div class="fc-hero" data-reveal data-delay="0">
+    <div class="fc-hero-icon">{{ '✏️' if contacto else '➕' }}</div>
+    <div class="fc-hero-text">
+        <h1>{{ 'Editar Contacto' if contacto else 'Nuevo Contacto' }}</h1>
+        <p>{{ 'Modifica la información del contacto' if contacto else 'Completa los datos para agregar un contacto' }}</p>
+    </div>
+    <a href="{{ url_for('listar_contactos') }}" class="fc-back-btn">← Volver</a>
+</div>
+
+<form action="{{ url_for('editar_contacto', cid=contacto.id) if contacto else url_for('agregar_contacto') }}"
+      method="POST" enctype="multipart/form-data" id="contactoForm">
+
+    <div class="fc-layout">
+
+        <!-- ══ COLUMNA IZQUIERDA: foto + info básica ══ -->
+        <div class="fc-col-left">
+
+            <!-- Foto -->
+            <div class="fc-panel" data-reveal data-delay="0">
+                <div class="fc-panel-header fc-ph-blue">
+                    <span>📸</span> Foto de Contacto
+                </div>
+                <div class="fc-panel-body">
+                    <div class="fc-avatar-zone">
+                        <div class="fc-avatar-ring" onclick="document.getElementById('imagenInput').click()">
+                            {% if contacto and contacto.imagen_path %}
+                            <img id="previewImg" src="{{ url_for('static', filename='uploads/' + contacto.imagen_path) }}" alt="Foto">
+                            <span id="avatarPlaceholder" style="display:none">📷</span>
+                            {% else %}
+                            <span id="avatarPlaceholder">📷</span>
+                            <img id="previewImg" style="display:none" alt="Foto">
+                            {% endif %}
+                            <div class="fc-avatar-overlay">Cambiar</div>
+                        </div>
+                        <input type="file" id="imagenInput" name="imagen" accept="image/*"
+                               style="display:none" onchange="previewImage(this)">
+                        <p class="fc-avatar-hint">PNG, JPG hasta 5 MB</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Favorito -->
+            <div class="fc-panel" data-reveal data-delay="80">
+                <div class="fc-panel-body" style="padding:1.25rem">
+                    <label class="fc-fav-toggle">
+                        <input type="checkbox" name="favorito" id="favCheck"
+                               {% if contacto and contacto.favorito %}checked{% endif %}>
+                        <span class="fc-fav-star">⭐</span>
+                        <span class="fc-fav-text">Marcar como favorito</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Categorías -->
+            <div class="fc-panel" data-reveal data-delay="120">
+                <div class="fc-panel-header fc-ph-violet">
+                    <span>🏷️</span> Categorías
+                </div>
+                <div class="fc-panel-body">
+                    <div class="fc-cat-grid">
+                        {% for cat in categorias %}
+                        <label class="fc-cat-chip" style="--chip-color:{{ cat.color }}">
+                            <input type="checkbox" name="categorias" value="{{ cat.id }}"
+                                   {% if cats_contacto is defined and cat.id in cats_contacto %}checked{% endif %}>
+                            <span class="fc-chip-inner">{{ cat.icono }} {{ cat.nombre }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            {% if etiquetas %}
+            <div class="fc-panel" data-reveal data-delay="160">
+                <div class="fc-panel-header fc-ph-teal">
+                    <span>🔖</span> Etiquetas
+                </div>
+                <div class="fc-panel-body">
+                    <div class="fc-cat-grid">
+                        {% for et in etiquetas %}
+                        <label class="fc-cat-chip" style="--chip-color:#6272a4">
+                            <input type="checkbox" name="etiquetas" value="{{ et.id }}"
+                                   {% if ets_contacto is defined and et.id in ets_contacto %}checked{% endif %}>
+                            <span class="fc-chip-inner">🔖 {{ et.nombre }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+        </div><!-- /col-left -->
+
+        <!-- ══ COLUMNA DERECHA: datos ══ -->
+        <div class="fc-col-right">
+
+            <!-- Datos personales -->
+            <div class="fc-panel" data-reveal data-delay="0">
+                <div class="fc-panel-header fc-ph-green">
+                    <span>👤</span> Datos Personales
+                </div>
+                <div class="fc-panel-body">
+                    <div class="fc-row-2">
+                        <div class="fc-field">
+                            <label>Nombre <span class="required">*</span></label>
+                            <input type="text" name="nombre"
+                                   value="{{ contacto.nombre if contacto else '' }}"
+                                   required placeholder="Nombre"
+                                   oninput="checkDuplicate()">
+                        </div>
+                        <div class="fc-field">
+                            <label>Apellido</label>
+                            <input type="text" name="apellido"
+                                   value="{{ contacto.apellido if contacto else '' }}"
+                                   placeholder="Apellido">
+                        </div>
+                    </div>
+                    <div class="fc-row-2">
+                        <div class="fc-field">
+                            <label>📱 Teléfono Principal</label>
+                            <input type="tel" name="telefono"
+                                   value="{{ contacto.telefono if contacto else '' }}"
+                                   placeholder="+502 5555-1234"
+                                   oninput="checkDuplicate()">
+                        </div>
+                        <div class="fc-field">
+                            <label>📱 Teléfono Alt.</label>
+                            <input type="tel" name="telefono_alt"
+                                   value="{{ contacto.telefono_alt if contacto else '' }}"
+                                   placeholder="Número alternativo">
+                        </div>
+                    </div>
+                    <div class="fc-field">
+                        <label>📧 Email</label>
+                        <input type="email" name="email"
+                               value="{{ contacto.email if contacto else '' }}"
+                               placeholder="correo@ejemplo.com">
+                    </div>
+                    <div class="fc-field">
+                        <label>🎂 Fecha de Cumpleaños</label>
+                        <input type="date" name="fecha_cumpleanos"
+                               value="{{ contacto.fecha_cumpleanos if contacto else '' }}">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Datos laborales -->
+            <div class="fc-panel" data-reveal data-delay="60">
+                <div class="fc-panel-header fc-ph-amber">
+                    <span>💼</span> Datos Laborales
+                </div>
+                <div class="fc-panel-body">
+                    <div class="fc-row-2">
+                        <div class="fc-field">
+                            <label>🏢 Empresa</label>
+                            <input type="text" name="empresa"
+                                   value="{{ contacto.empresa if contacto else '' }}"
+                                   placeholder="Nombre de empresa">
+                        </div>
+                        <div class="fc-field">
+                            <label>💼 Cargo</label>
+                            <input type="text" name="cargo"
+                                   value="{{ contacto.cargo if contacto else '' }}"
+                                   placeholder="Puesto o cargo">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dirección -->
+            <div class="fc-panel" data-reveal data-delay="120">
+                <div class="fc-panel-header fc-ph-pink">
+                    <span>📍</span> Dirección
+                </div>
+                <div class="fc-panel-body">
+                    <div class="fc-field">
+                        <label>📍 Dirección completa</label>
+                        <input type="text" name="direccion"
+                               value="{{ contacto.direccion if contacto else '' }}"
+                               placeholder="Dirección completa">
+                    </div>
+                    <div class="fc-field">
+                        <label>🏙️ Ciudad</label>
+                        <input type="text" name="ciudad"
+                               value="{{ contacto.ciudad if contacto else '' }}"
+                               placeholder="Ciudad">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notas -->
+            <div class="fc-panel" data-reveal data-delay="160">
+                <div class="fc-panel-header fc-ph-gray">
+                    <span>📝</span> Notas
+                </div>
+                <div class="fc-panel-body">
+                    <div class="fc-field">
+                        <textarea name="notas" rows="4"
+                                  placeholder="Notas adicionales sobre este contacto...">{{ contacto.notas if contacto else '' }}</textarea>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /col-right -->
+    </div><!-- /fc-layout -->
+
+    <!-- ══ ACCIONES ══ -->
+    <div class="fc-actions" data-reveal data-delay="0">
+        <a href="{{ url_for('listar_contactos') }}" class="btn btn-secondary btn-lg">Cancelar</a>
+        <button type="submit" class="btn btn-primary btn-lg fc-submit-btn">
+            {{ '💾 Guardar Cambios' if contacto else '✅ Agregar Contacto' }}
+        </button>
+    </div>
+
+</form>
+
+<script>
+function previewImage(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = e => {
+            const img = document.getElementById('previewImg');
+            img.src = e.target.result;
+            img.style.display = 'block';
+            const ph = document.getElementById('avatarPlaceholder');
+            if (ph) ph.style.display = 'none';
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+let dupTimer;
+function checkDuplicate() {
+    clearTimeout(dupTimer);
+    dupTimer = setTimeout(() => {
+        const nombre = document.querySelector('[name=nombre]').value;
+        const tel = document.querySelector('[name=telefono]').value;
+        if (nombre.length < 2) return;
+        fetch(`/api/verificar-duplicado?nombre=${encodeURIComponent(nombre)}&telefono=${encodeURIComponent(tel)}`)
+        .then(r => r.json()).then(d => {
+            const alert = document.getElementById('dup-alert');
+            if (d.duplicado) {
+                document.getElementById('dup-info').textContent =
+                    `${d.contacto.nombre} ${d.contacto.apellido || ''} (Tel: ${d.contacto.telefono || 'N/A'})`;
+                alert.style.display = 'block';
+            } else {
+                alert.style.display = 'none';
+            }
+        });
+    }, 800);
+}
+</script>
+{% endblock %}

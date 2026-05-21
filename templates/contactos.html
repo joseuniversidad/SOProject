@@ -1,0 +1,245 @@
+{% extends 'base.html' %}
+{% block title %}Contactos — AgendaPro{% endblock %}
+
+{% block content %}
+
+{% if swal %}
+<script type="application/json" id="swal-data">{{ swal | tojson }}</script>
+{% endif %}
+
+<!-- ══ MODAL ENVIAR CORREO ══ -->
+<div id="modal-correo" class="modal" style="display:none">
+    <div class="modal-box mc-box">
+        <div class="mc-header">
+            <div class="mc-header-left">
+                <div class="mc-header-icon">📧</div>
+                <div>
+                    <h3>Enviar Correo</h3>
+                    <p id="mc-para">Para: —</p>
+                </div>
+            </div>
+            <button class="mc-close" onclick="closeMailModal()">✕</button>
+        </div>
+        <form id="mc-form" method="POST" enctype="multipart/form-data">
+            <div class="mc-body">
+                <div class="mc-field">
+                    <label>📌 Asunto</label>
+                    <input type="text" name="asunto" id="mc-asunto" placeholder="Escribe el asunto del mensaje…" required>
+                </div>
+                <div class="mc-field">
+                    <label>✍️ Mensaje</label>
+                    <textarea name="cuerpo" id="mc-cuerpo" rows="6"
+                        placeholder="Escribe aquí tu mensaje…" required></textarea>
+                </div>
+                <div class="mc-field">
+                    <label>📎 Adjuntar archivo <span style="color:var(--text3);font-weight:400">(opcional)</span></label>
+                    <div class="mc-file-wrap">
+                        <label class="mc-file-btn" for="mc-archivo">
+                            📎 Seleccionar archivo
+                        </label>
+                        <span class="mc-file-name" id="mc-file-name">Ningún archivo</span>
+                        <input type="file" name="archivo" id="mc-archivo" style="display:none"
+                               onchange="document.getElementById('mc-file-name').textContent = this.files[0]?.name || 'Ningún archivo'">
+                    </div>
+                </div>
+                <!-- Preview del footer del correo -->
+                <div class="mc-preview">
+                    <div class="mc-preview-title">Vista previa del pie de correo</div>
+                    <div class="mc-preview-footer">
+                        <span>📚 Sistemas Operativos II</span>
+                        <span>👨‍🏫 Ing. MA. Erick Alvarez</span>
+                        <span>👤 Desarrollado por Jose Alberto Cayetano Fuentes</span>
+                        <span class="mc-sender-tag" id="mc-sender-tag"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="mc-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeMailModal()">Cancelar</button>
+                <button type="submit" class="btn btn-primary mc-send-btn">📨 Enviar Correo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ══ HERO ══ -->
+<div class="ct-hero" data-reveal data-delay="0">
+    <div class="ct-hero-blob ct-blob-a"></div>
+    <div class="ct-hero-blob ct-blob-b"></div>
+    <div class="ct-hero-inner">
+        <div class="ct-hero-text">
+            <h1 class="ct-hero-title">👥 Mis Contactos</h1>
+            <p class="ct-hero-sub">Organiza y comunícate con tu red de contactos</p>
+        </div>
+        <div class="ct-hero-actions">
+            <a href="{{ url_for('agregar_contacto') }}" class="ct-btn-primary">➕ Nuevo</a>
+            <a href="{{ url_for('exportar_csv') }}" class="ct-btn-secondary">📤 Exportar</a>
+        </div>
+    </div>
+</div>
+
+<!-- ══ BARRA DE BÚSQUEDA Y FILTROS ══ -->
+<div class="ct-search-bar" data-reveal data-delay="40">
+    <form action="{{ url_for('listar_contactos') }}" method="GET" class="ct-search-form">
+        <div class="ct-search-wrap">
+            <span class="ct-search-icon">🔍</span>
+            <input type="text" name="q" value="{{ q }}" placeholder="Buscar por nombre, teléfono o email…" class="ct-search-input">
+        </div>
+        <select name="categoria" class="ct-select">
+            <option value="">Todas las categorías</option>
+            {% for cat in categorias %}
+            <option value="{{ cat.id }}" {% if cat_id|string == cat.id|string %}selected{% endif %}>
+                {{ cat.icono }} {{ cat.nombre }}
+            </option>
+            {% endfor %}
+        </select>
+        <label class="ct-fav-label">
+            <input type="checkbox" name="favoritos" value="1" {% if solo_favoritos %}checked{% endif %}>
+            <span>⭐ Favoritos</span>
+        </label>
+        <button type="submit" class="btn btn-primary">Buscar</button>
+        {% if q or cat_id or solo_favoritos %}
+        <a href="{{ url_for('listar_contactos') }}" class="btn btn-secondary">✕ Limpiar</a>
+        {% endif %}
+    </form>
+    <div class="ct-results-pill">
+        <span class="ct-count">{{ contactos|length }}</span> contacto(s)
+    </div>
+</div>
+
+<!-- ══ GRID DE CONTACTOS ══ -->
+{% if contactos %}
+<div class="ct-grid" data-reveal data-delay="80">
+    {% for c in contactos %}
+    <div class="ct-card {% if c.favorito %}ct-card-fav{% endif %}">
+
+        <!-- Cabecera de la card -->
+        <div class="ct-card-top">
+            <div class="ct-avatar">
+                {% if c.imagen_path %}
+                <img src="{{ url_for('static', filename='uploads/' + c.imagen_path) }}" alt="{{ c.nombre }}">
+                {% else %}
+                <span>{{ c.nombre[0] }}{{ (c.apellido or '')[0] }}</span>
+                {% endif %}
+            </div>
+            <button class="ct-fav-btn {% if c.favorito %}ct-fav-active{% endif %}"
+                    onclick="toggleFav({{ c.id }}, this)" title="Favorito">★</button>
+        </div>
+
+        <!-- Info -->
+        <div class="ct-card-body">
+            <h3 class="ct-name">{{ c.nombre }} {{ c.apellido or '' }}</h3>
+            {% if c.empresa %}
+            <p class="ct-empresa">🏢 {{ c.empresa }}{% if c.cargo %} · {{ c.cargo }}{% endif %}</p>
+            {% endif %}
+            {% if c.telefono %}
+            <div class="ct-info-row">
+                <span class="ct-info-icon">📞</span>
+                <span>{{ c.telefono }}</span>
+            </div>
+            {% endif %}
+            {% if c.email %}
+            <div class="ct-info-row">
+                <span class="ct-info-icon">✉️</span>
+                <span class="ct-email-text">{{ c.email }}</span>
+            </div>
+            {% endif %}
+
+            {% if c.categorias %}
+            <div class="ct-cats">
+                {% set cat_names  = c.categorias.split(',') %}
+                {% set cat_colors = (c.cat_colores or '').split(',') %}
+                {% set cat_icons  = (c.cat_iconos  or '').split(',') %}
+                {% for i in range(cat_names|length) %}
+                <span class="ct-cat-badge" style="
+                    background:{{ cat_colors[i] if i < cat_colors|length else '#6b7280' }}18;
+                    color:{{ cat_colors[i] if i < cat_colors|length else '#6b7280' }};
+                    border-color:{{ cat_colors[i] if i < cat_colors|length else '#6b7280' }}44">
+                    {{ cat_icons[i] if i < cat_icons|length else '' }} {{ cat_names[i] }}
+                </span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Acciones -->
+        <div class="ct-card-footer">
+            <a href="{{ url_for('editar_contacto', cid=c.id) }}" class="ct-action-btn ct-btn-edit" title="Editar">
+                ✏️ Editar
+            </a>
+            {% if c.email %}
+            <button class="ct-action-btn ct-btn-mail" title="Enviar correo"
+                onclick="openMailModal({{ c.id }}, '{{ (c.nombre ~ ' ' ~ (c.apellido or ''))|trim|replace("'","\\'") }}', '{{ c.email }}')">
+                📧 Correo
+            </button>
+            {% endif %}
+            <form action="{{ url_for('eliminar_contacto', cid=c.id) }}" method="POST" style="display:inline"
+                  data-confirm="El contacto se moverá a la papelera. Podrás restaurarlo después."
+                  data-confirm-title="¿Enviar a la papelera?"
+                  data-confirm-btn="🗑️ Sí, mover">
+                <button type="submit" class="ct-action-btn ct-btn-del" title="Eliminar">🗑️</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% else %}
+<!-- Estado vacío -->
+<div class="ct-empty" data-reveal data-delay="60">
+    <div class="ct-empty-icon">📭</div>
+    <h3>No se encontraron contactos</h3>
+    <p>{% if q or cat_id or solo_favoritos %}Prueba otros filtros o limpia la búsqueda.{% else %}Aún no tienes contactos. ¡Agrega el primero!{% endif %}</p>
+    <a href="{{ url_for('agregar_contacto') }}" class="btn btn-primary">➕ Agregar Contacto</a>
+</div>
+{% endif %}
+
+<script>
+// ─── Favorito toggle ───
+function toggleFav(id, btn) {
+    fetch('/contactos/toggle-favorito/' + id, { method: 'POST' })
+        .then(r => r.json()).then(d => {
+            if (d.ok) {
+                btn.classList.toggle('ct-fav-active');
+                btn.closest('.ct-card').classList.toggle('ct-card-fav');
+            }
+        });
+}
+
+// ─── Modal correo ───
+function openMailModal(cid, nombre, email) {
+    document.getElementById('mc-form').action = '/contactos/' + cid + '/enviar-correo';
+    document.getElementById('mc-para').textContent = 'Para: ' + nombre + ' <' + email + '>';
+    const senderName = {{ session.nombre | tojson }};
+    const senderRol  = {{ session.rol | tojson }};
+    const tag = senderRol === 'administrador'
+        ? '📨 Enviado por el Administrador de AgendaPro'
+        : '📨 Enviado por ' + senderName + ' de AgendaPro';
+    document.getElementById('mc-sender-tag').textContent = tag;
+    document.getElementById('mc-asunto').value = '';
+    document.getElementById('mc-cuerpo').value = '';
+    document.getElementById('mc-file-name').textContent = 'Ningún archivo';
+    document.getElementById('modal-correo').style.display = 'flex';
+}
+function closeMailModal() {
+    document.getElementById('modal-correo').style.display = 'none';
+}
+// Cerrar modal al hacer click fuera
+document.getElementById('modal-correo').addEventListener('click', function(e) {
+    if (e.target === this) closeMailModal();
+});
+
+// ─── SweetAlert2 tras agregar contacto ───
+document.addEventListener('DOMContentLoaded', function() {
+    const el = document.getElementById('swal-data');
+    if (el) {
+        const d = JSON.parse(el.textContent);
+        Swal.fire({
+            icon: d.icon, title: d.title, html: d.html,
+            confirmButtonText: '¡Genial!', confirmButtonColor: '#3b5bdb',
+            iconColor: d.icon === 'success' ? '#2f9e44' : '#e67700',
+            timer: 4500, timerProgressBar: true,
+        });
+    }
+});
+</script>
+{% endblock %}

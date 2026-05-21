@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Papelera - AgendaPro{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>🗑️ Papelera de Reciclaje</h1>
+    <a href="{{ url_for('listar_contactos') }}" class="btn btn-secondary">← Volver a Contactos</a>
+</div>
+{% if contactos %}
+<div class="card">
+    <table class="table">
+        <thead><tr><th>Nombre</th><th>Teléfono</th><th>Email</th><th>Eliminado</th><th>Acciones</th></tr></thead>
+        <tbody>
+            {% for c in contactos %}
+            <tr>
+                <td>{{ c.nombre }} {{ c.apellido or '' }}</td>
+                <td>{{ c.telefono or '—' }}</td>
+                <td>{{ c.email or '—' }}</td>
+                <td><small>{{ c.fecha_eliminacion }}</small></td>
+                <td>
+                    <form action="{{ url_for('restaurar_contacto', cid=c.id) }}" method="POST" style="display:inline">
+                        <button class="btn btn-sm btn-primary">♻️ Restaurar</button>
+                    </form>
+                    <form action="{{ url_for('eliminar_permanente', cid=c.id) }}" method="POST" style="display:inline"
+                          data-confirm="El contacto se eliminará para siempre y no se podrá recuperar."
+                          data-confirm-danger
+                          data-confirm-title="¿Eliminar permanentemente?"
+                          data-confirm-btn="❌ Sí, eliminar">
+                        <button class="btn btn-sm btn-danger">❌ Eliminar</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">✅</div>
+    <h3>Papelera vacía</h3>
+    <p>No hay contactos eliminados.</p>
+</div>
+{% endif %}
+{% endblock %}

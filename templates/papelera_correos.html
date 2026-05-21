@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}Papelera de Correos — AgendaPro{% endblock %}
+
+{% block content %}
+
+<div class="ce-hero" data-reveal data-delay="0" style="background:linear-gradient(135deg,#1a0a0a 0%,#2d1515 50%,#3d1c1c 100%)">
+    <div class="ce-hero-blob ce-blob-a" style="background:#c92a2a"></div>
+    <div class="ce-hero-blob ce-blob-b" style="background:#7c3aed"></div>
+    <div class="ce-hero-inner">
+        <div class="ce-hero-text">
+            <p class="ce-hero-label">Correos eliminados</p>
+            <h1 class="ce-hero-title">🗑️ Papelera de Correos</h1>
+            <p class="ce-hero-sub">Los correos aquí pueden restaurarse o eliminarse definitivamente</p>
+        </div>
+        <div class="ce-hero-stats">
+            <div class="ce-hstat">
+                <span class="ce-hstat-num">{{ enviados|length }}</span>
+                <span class="ce-hstat-lbl">Enviados</span>
+            </div>
+            <div class="ce-hstat">
+                <span class="ce-hstat-num">{{ recibidos|length }}</span>
+                <span class="ce-hstat-lbl">Recibidos</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div style="margin-bottom:1.25rem">
+    <a href="{{ url_for('correos_enviados') }}" class="btn btn-secondary">← Volver a Correos</a>
+</div>
+
+{% if enviados or recibidos %}
+
+{% if enviados %}
+<div class="pap-section-title" data-reveal data-delay="0">📤 Correos enviados en papelera</div>
+<div class="ce-list" data-reveal data-delay="30">
+    {% for c in enviados %}
+    <div class="ce-card ce-card-trash" id="trash-env-{{ c.id }}">
+        <div class="ce-card-left">
+            <div class="ce-avatar" style="background:linear-gradient(135deg,#6b7280,#9ca3af)">📤</div>
+        </div>
+        <div class="ce-card-body">
+            <div class="ce-card-top-row">
+                <div class="ce-card-to">
+                    <span class="ce-label">Para:</span>
+                    <span class="ce-to-name">{{ c.destinatario_nombre or c.destinatario_email }}</span>
+                    <span class="ce-to-email">&lt;{{ c.destinatario_email }}&gt;</span>
+                </div>
+            </div>
+            <div class="ce-asunto">{{ c.asunto }}</div>
+            <div class="ce-preview">{{ c.cuerpo[:120] }}{% if c.cuerpo|length > 120 %}…{% endif %}</div>
+            <div class="ce-card-footer-row">
+                <span class="ce-date">🗑️ Eliminado: {{ (c.fecha_eliminacion or '')[:16].replace('T',' ') }}</span>
+                <div style="display:flex;gap:.5rem;margin-left:auto">
+                    <form action="{{ url_for('restaurar_correo_enviado', cid=c.id) }}" method="POST" style="display:inline">
+                        <button type="submit" class="pap-restore-btn">↩ Restaurar</button>
+                    </form>
+                    <form action="{{ url_for('borrar_definitivo_enviado', cid=c.id) }}" method="POST" style="display:inline"
+                          data-confirm="Esta acción no se puede deshacer. El correo se eliminará para siempre."
+                          data-confirm-danger
+                          data-confirm-title="¿Eliminar definitivamente?"
+                          data-confirm-btn="🗑️ Sí, eliminar">
+                        <button type="submit" class="pap-delete-btn">🗑️ Borrar</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if recibidos %}
+<div class="pap-section-title" data-reveal data-delay="0">📥 Respuestas recibidas en papelera</div>
+<div class="ce-list" data-reveal data-delay="30">
+    {% for r in recibidos %}
+    <div class="ce-recv-card ce-card-trash" id="trash-rec-{{ r.id }}" style="margin-bottom:.5rem">
+        <div class="ce-recv-left">
+            <div class="ce-recv-avatar" style="background:linear-gradient(135deg,#6b7280,#9ca3af)">{{ (r.remitente_nombre or r.remitente_email)[0]|upper }}</div>
+        </div>
+        <div class="ce-recv-body">
+            <div class="ce-recv-top">
+                <span class="ce-recv-from">
+                    📥 <strong>{{ r.remitente_nombre or r.remitente_email }}</strong>
+                    <span class="ce-recv-email">&lt;{{ r.remitente_email }}&gt;</span>
+                </span>
+                <span class="ce-date">{{ r.fecha[:16].replace('T',' ') }}</span>
+            </div>
+            <div class="ce-recv-asunto">{{ r.asunto }}</div>
+            <div class="ce-recv-cuerpo">{{ r.cuerpo[:120] }}{% if r.cuerpo|length > 120 %}…{% endif %}</div>
+            <div style="display:flex;gap:.5rem;margin-top:.75rem;justify-content:flex-end">
+                <form action="{{ url_for('restaurar_correo_recibido', rid=r.id) }}" method="POST" style="display:inline">
+                    <button type="submit" class="pap-restore-btn">↩ Restaurar</button>
+                </form>
+                <form action="{{ url_for('borrar_definitivo_recibido', rid=r.id) }}" method="POST" style="display:inline"
+                      data-confirm="Esta acción no se puede deshacer. La respuesta se eliminará para siempre."
+                      data-confirm-danger
+                      data-confirm-title="¿Eliminar definitivamente?"
+                      data-confirm-btn="🗑️ Sí, eliminar">
+                    <button type="submit" class="pap-delete-btn">🗑️ Borrar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="ce-empty" data-reveal data-delay="60">
+    <div class="ce-empty-icon">🧹</div>
+    <h3>Papelera vacía</h3>
+    <p>No hay correos eliminados.</p>
+    <a href="{{ url_for('correos_enviados') }}" class="btn btn-primary">📧 Volver a Correos</a>
+</div>
+{% endif %}
+
+{% endblock %}

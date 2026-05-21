@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}Mensajes — AgendaPro{% endblock %}
+
+{% block content %}
+
+{% if hilo %}
+<!-- ══════════════════════════════════════════════════════════════ -->
+<!--  VISTA DE HILO / CONVERSACIÓN                                  -->
+<!-- ══════════════════════════════════════════════════════════════ -->
+
+<!-- Back + header -->
+<div class="msg-thread-header" data-reveal data-delay="0">
+    <a href="{{ url_for('mensajes') }}" class="msg-back-btn">← Volver</a>
+    <div class="msg-thread-subject">
+        <span class="msg-thread-icon">💬</span>
+        <div>
+            <h2>{{ hilo[0].asunto }}</h2>
+            <p>Conversación con <strong>{{ reply_to_nombre }}</strong> · {{ hilo|length }} mensaje(s)</p>
+        </div>
+    </div>
+</div>
+
+<!-- Bubbles -->
+<div class="msg-bubbles" id="msg-bubbles" data-reveal data-delay="40">
+    {% for m in hilo %}
+    {% set is_mine = (m.remitente_id == session.user_id) %}
+    <div class="msg-bubble-wrap {% if is_mine %}msg-mine{% else %}msg-theirs{% endif %}">
+        <div class="msg-bubble-avatar">{{ m.remitente_nombre[0]|upper }}</div>
+        <div class="msg-bubble-col">
+            <div class="msg-bubble-meta">
+                <span class="msg-bubble-who">{{ m.remitente_nombre }}{% if is_mine %} (tú){% endif %}</span>
+                <span class="msg-bubble-time">{{ m.fecha[:16].replace('T',' ') }}</span>
+            </div>
+            <div class="msg-bubble">{{ m.cuerpo }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Reply box -->
+<div class="msg-reply-box" data-reveal data-delay="80">
+    <div class="msg-reply-header">
+        <span>✍️ Responder a <strong>{{ reply_to_nombre }}</strong></span>
+    </div>
+    <form action="{{ url_for('responder_mensaje', mid=hilo_id) }}" method="POST" class="msg-reply-form">
+        <input type="hidden" name="destinatario_id" value="{{ reply_to_id }}">
+        <input type="hidden" name="hilo_id" value="{{ hilo_id }}">
+        <textarea name="cuerpo" rows="4" placeholder="Escribe tu respuesta…" required class="msg-reply-textarea"></textarea>
+        <div class="msg-reply-footer">
+            <a href="{{ url_for('mensajes') }}" class="btn btn-secondary">Cancelar</a>
+            <button type="submit" class="btn btn-primary">📨 Enviar Respuesta</button>
+        </div>
+    </form>
+</div>
+
+{% else %}
+<!-- ══════════════════════════════════════════════════════════════ -->
+<!--  BANDEJA DE ENTRADA / ENVIADOS                                 -->
+<!-- ══════════════════════════════════════════════════════════════ -->
+
+<!-- Modal nuevo mensaje -->
+<div id="modal-compose" class="modal" style="display:none">
+    <div class="modal-box msg-compose-box">
+        <div class="msg-compose-header">
+            <div class="msg-compose-header-left">
+                <span class="msg-compose-icon">✉️</span>
+                <div>
+                    <h3>Nuevo Mensaje</h3>
+                    <p>Mensaje interno entre usuarios</p>
+                </div>
+            </div>
+            <button class="msg-compose-close" onclick="document.getElementById('modal-compose').style.display='none'">✕</button>
+        </div>
+        <form action="{{ url_for('enviar_mensaje_interno') }}" method="POST">
+            <div class="msg-compose-body">
+                <div class="msg-compose-field">
+                    <label>👤 Destinatario</label>
+                    <select name="destinatario_id" required>
+                        <option value="">— Selecciona un usuario —</option>
+                        {% for u in usuarios %}
+                        <option value="{{ u.id }}">{{ u.nombre_completo }} (@{{ u.username }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="msg-compose-field">
+                    <label>📌 Asunto</label>
+                    <input type="text" name="asunto" placeholder="Escribe el asunto…" required>
+                </div>
+                <div class="msg-compose-field">
+                    <label>✍️ Mensaje</label>
+                    <textarea name="cuerpo" rows="5" placeholder="Escribe tu mensaje…" required></textarea>
+                </div>
+            </div>
+            <div class="msg-compose-footer">
+                <button type="button" class="btn btn-secondary"
+                        onclick="document.getElementById('modal-compose').style.display='none'">Cancelar</button>
+                <button type="submit" class="btn btn-primary">📨 Enviar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Hero -->
+<div class="msg-hero" data-reveal data-delay="0">
+    <div class="msg-hero-blob msg-blob-a"></div>
+    <div class="msg-hero-blob msg-blob-b"></div>
+    <div class="msg-hero-inner">
+        <div class="msg-hero-text">
+            <p class="msg-hero-label">Mensajería interna</p>
+            <h1 class="msg-hero-title">💬 Mensajes</h1>
+            <p class="msg-hero-sub">Comunícate directamente con otros usuarios de AgendaPro</p>
+        </div>
+        <div class="msg-hero-actions">
+            <button class="msg-compose-btn" onclick="document.getElementById('modal-compose').style.display='flex'">
+                ✉️ Nuevo Mensaje
+            </button>
+            {% if no_leidos > 0 %}
+            <span class="msg-hero-badge">{{ no_leidos }} sin leer</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<div class="msg-tabs" data-reveal data-delay="40">
+    <a href="{{ url_for('mensajes') }}?tab=recibidos"
+       class="msg-tab {% if tab == 'recibidos' %}msg-tab-active{% endif %}">
+        📥 Recibidos
+        {% if no_leidos > 0 and tab == 'recibidos' %}
+        <span class="msg-tab-count">{{ no_leidos }}</span>
+        {% endif %}
+    </a>
+    <a href="{{ url_for('mensajes') }}?tab=enviados"
+       class="msg-tab {% if tab == 'enviados' %}msg-tab-active{% endif %}">
+        📤 Enviados
+    </a>
+</div>
+
+<!-- Lista de mensajes -->
+{% if msgs %}
+<div class="msg-list" data-reveal data-delay="70">
+    {% for m in msgs %}
+    <a href="{{ url_for('ver_hilo', mid=m.hilo_id or m.id) }}" class="msg-row {% if tab == 'recibidos' and not m.leido %}msg-row-unread{% endif %}">
+        <div class="msg-row-avatar">{{ m.otro_nombre[0]|upper }}</div>
+        <div class="msg-row-body">
+            <div class="msg-row-top">
+                <span class="msg-row-name">
+                    {% if tab == 'recibidos' %}{{ m.otro_nombre }}{% else %}Para: {{ m.otro_nombre }}{% endif %}
+                </span>
+                <span class="msg-row-date">{{ m.fecha[:16].replace('T',' ') }}</span>
+            </div>
+            <div class="msg-row-subject">{{ m.asunto }}</div>
+            <div class="msg-row-preview">{{ m.cuerpo[:100] }}{% if m.cuerpo|length > 100 %}…{% endif %}</div>
+        </div>
+        {% if tab == 'recibidos' and not m.leido %}
+        <div class="msg-row-dot"></div>
+        {% endif %}
+    </a>
+    {% endfor %}
+</div>
+
+{% else %}
+<div class="msg-empty" data-reveal data-delay="70">
+    <div class="msg-empty-icon">{% if tab == 'recibidos' %}📭{% else %}📤{% endif %}</div>
+    <h3>{% if tab == 'recibidos' %}No tienes mensajes recibidos{% else %}No has enviado mensajes{% endif %}</h3>
+    <p>{% if tab == 'recibidos' %}Cuando alguien te escriba, aparecerá aquí.{% else %}Escribe un nuevo mensaje para empezar.{% endif %}</p>
+    <button class="btn btn-primary" onclick="document.getElementById('modal-compose').style.display='flex'">
+        ✉️ Escribir mensaje
+    </button>
+</div>
+{% endif %}
+
+{% endif %}
+
+<script>
+// Cerrar modal al click fuera
+document.addEventListener('DOMContentLoaded', function() {
+    const m = document.getElementById('modal-compose');
+    if (m) m.addEventListener('click', function(e) { if (e.target===this) this.style.display='none'; });
+    // Scroll al fondo de la conversación
+    const bubbles = document.getElementById('msg-bubbles');
+    if (bubbles) bubbles.scrollTop = bubbles.scrollHeight;
+});
+</script>
+
+{% endblock %}

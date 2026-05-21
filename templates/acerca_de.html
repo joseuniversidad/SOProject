@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+{% block title %}Acerca de - AgendaPro{% endblock %}
+{% block content %}
+
+{% if session.rol == 'administrador' %}
+<!-- MODAL ENVÍO (solo admin) -->
+<div id="modal-caratula" class="modal" style="display:none">
+    <div class="modal-box" style="max-width:440px">
+        <h3 style="margin-bottom:.5rem">📤 Enviar Carátula por Correo</h3>
+        <p style="font-size:.875rem;color:var(--text3);margin-bottom:1.25rem">
+            Se enviará la carátula completa del proyecto como correo HTML elegante.
+        </p>
+        <form action="{{ url_for('enviar_caratula') }}" method="POST">
+            <div class="form-group" style="margin-bottom:1rem">
+                <label>Correo destinatario</label>
+                <input type="email" name="email_destino" placeholder="ejemplo@gmail.com"
+                       value="{{ session.get('email', '') }}" required>
+            </div>
+            <div style="display:flex;gap:.75rem;justify-content:flex-end">
+                <button type="button" class="btn btn-secondary"
+                        onclick="document.getElementById('modal-caratula').style.display='none'">Cancelar</button>
+                <button type="submit" class="btn btn-primary">📤 Enviar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- ══ HERO ══ -->
+<div class="ab-hero" data-reveal data-delay="0">
+    <div class="ab-hero-blob ab-blob-a"></div>
+    <div class="ab-hero-blob ab-blob-b"></div>
+    <div class="ab-hero-content">
+        <div class="ab-hero-logo">📇</div>
+        <h1 class="ab-hero-title">AgendaPro</h1>
+        <p class="ab-hero-sub">Sistema de Agenda de Contactos · v1.0.0</p>
+        {% if session.rol == 'administrador' %}
+        <div class="ab-hero-actions">
+            <button class="ab-btn-primary" onclick="document.getElementById('modal-caratula').style.display='flex'">
+                📤 Enviar Carátula
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ══ CARÁTULA ══ -->
+<div class="caratula-card" data-reveal data-delay="80">
+    <div class="caratula-header">
+        <div class="caratula-logo">📇</div>
+        <h1 class="caratula-title">AgendaPro</h1>
+        <p class="caratula-subtitle">Sistema de Agenda de Contactos</p>
+        <span class="caratula-version">Versión 1.0.0</span>
+    </div>
+    <div class="caratula-body">
+        <div class="caratula-institution">
+            <div class="ci-logo">🎓</div>
+            <div class="ci-text">
+                <strong>Universidad Mariano Gálvez de Guatemala</strong>
+                <span>Facultad de Ingeniería en Sistemas</span>
+            </div>
+        </div>
+        <div class="caratula-grid">
+            <div class="caratula-field">
+                <span class="cf-label">📚 Curso</span>
+                <span class="cf-value">Sistemas Operativos II</span>
+            </div>
+            <div class="caratula-field">
+                <span class="cf-label">👨‍🏫 Catedrático</span>
+                <span class="cf-value">Ing. MA. Erick Alvarez</span>
+            </div>
+            <div class="caratula-field">
+                <span class="cf-label">👤 Estudiante</span>
+                <span class="cf-value">Jose Alberto Cayetano Fuentes</span>
+            </div>
+            <div class="caratula-field">
+                <span class="cf-label">📅 Año</span>
+                <span class="cf-value">2026</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══ TECNOLOGÍAS ══ -->
+<div class="about-section-title" data-reveal data-delay="0">🛠️ Tecnologías utilizadas</div>
+<div class="about-tech-grid">
+    <div class="about-tech-item" data-reveal data-delay="0">
+        <span class="tech-icon">🐍</span>
+        <strong>Python 3 + Flask</strong>
+        <small>Backend web</small>
+    </div>
+    <div class="about-tech-item" data-reveal data-delay="70">
+        <span class="tech-icon">🗄️</span>
+        <strong>SQLite3</strong>
+        <small>Base de datos (3FN)</small>
+    </div>
+    <div class="about-tech-item" data-reveal data-delay="140">
+        <span class="tech-icon">🎨</span>
+        <strong>HTML5 + CSS3 + JS</strong>
+        <small>Frontend responsive</small>
+    </div>
+    <div class="about-tech-item" data-reveal data-delay="210">
+        <span class="tech-icon">🔐</span>
+        <strong>PBKDF2-SHA256</strong>
+        <small>Encriptación de contraseñas</small>
+    </div>
+    <div class="about-tech-item" data-reveal data-delay="280">
+        <span class="tech-icon">🖥️</span>
+        <strong>Manjaro Linux</strong>
+        <small>S.O. primario</small>
+    </div>
+    <div class="about-tech-item" data-reveal data-delay="350">
+        <span class="tech-icon">🐧</span>
+        <strong>Kubuntu</strong>
+        <small>S.O. secundario</small>
+    </div>
+</div>
+
+<!-- ══ MÓDULOS ══ -->
+<div class="about-section-title" data-reveal data-delay="0">✅ Módulos implementados</div>
+<div class="about-modules-grid">
+    <div class="about-module-card" data-reveal data-delay="0">
+        <div class="amc-icon">🔐</div>
+        <div class="amc-body">
+            <strong>Módulo 1 – Seguridad y Autenticación</strong>
+            <ul>
+                <li>Login, registro y recuperación en una sola pantalla</li>
+                <li>Ver/ocultar contraseña + medidor de fortaleza</li>
+                <li>Encriptación PBKDF2-SHA256</li>
+                <li>Bloqueo temporal tras 5 intentos fallidos</li>
+                <li>Recuperación por pregunta secreta</li>
+                <li>Correo de bienvenida vía Gmail SMTP</li>
+            </ul>
+        </div>
+    </div>
+    <div class="about-module-card" data-reveal data-delay="100">
+        <div class="amc-icon">👥</div>
+        <div class="amc-body">
+            <strong>Módulo 2 – Gestión de Contactos</strong>
+            <ul>
+                <li>Agregar contacto con foto de perfil</li>
+                <li>Listar, buscar (nombre / teléfono / email)</li>
+                <li>Filtrar por categoría (vista de tarjetas con imagen)</li>
+                <li>Editar y eliminar (con papelera de reciclaje)</li>
+                <li>Marcar como favorito</li>
+                <li>Exportación a CSV</li>
+            </ul>
+        </div>
+    </div>
+    <div class="about-module-card" data-reveal data-delay="200">
+        <div class="amc-icon">🏷️</div>
+        <div class="amc-body">
+            <strong>Módulo 3 – Gestión de Categorías</strong>
+            <ul>
+                <li>Crear, editar y eliminar categorías</li>
+                <li>Color e ícono personalizado por categoría</li>
+                <li>Categorías predefinidas y personalizadas</li>
+                <li>Filtrado de contactos por categoría</li>
+            </ul>
+        </div>
+    </div>
+    <div class="about-module-card" data-reveal data-delay="0">
+        <div class="amc-icon">⚙️</div>
+        <div class="amc-body">
+            <strong>Módulo 4 – Mantenimiento de Usuarios</strong>
+            <ul>
+                <li>Editar usuarios y cambiar contraseña</li>
+                <li>Activar / desactivar usuarios</li>
+                <li>Roles: Administrador y Usuario estándar</li>
+                <li>Bitácora de auditoría completa</li>
+            </ul>
+        </div>
+    </div>
+    <div class="about-module-card" data-reveal data-delay="100">
+        <div class="amc-icon">📊</div>
+        <div class="amc-body">
+            <strong>Funcionalidades extra – Técnicas</strong>
+            <ul>
+                <li>Exportación CSV</li>
+                <li>Bitácora de auditoría</li>
+                <li>Papelera de reciclaje</li>
+                <li>Detección de duplicados</li>
+            </ul>
+        </div>
+    </div>
+    <div class="about-module-card" data-reveal data-delay="200">
+        <div class="amc-icon">✨</div>
+        <div class="amc-body">
+            <strong>Funcionalidades extra – Visuales</strong>
+            <ul>
+                <li>Dashboard con estadísticas animadas</li>
+                <li>Modo oscuro / claro</li>
+                <li>Favoritos</li>
+                <li>Calendario de cumpleaños</li>
+                <li>Diseño responsive (mobile-friendly)</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- ══ 3FN ══ -->
+<div class="about-section-title" data-reveal data-delay="0">🗃️ Normalización de Base de Datos (3FN)</div>
+<div class="ab-fn-card" data-reveal data-delay="60">
+    <div class="fn-grid">
+        <div class="fn-item" data-reveal data-delay="0">
+            <div class="fn-badge">1FN</div>
+            <p>Todos los atributos son atómicos, sin grupos repetitivos. Cada celda contiene un único valor.</p>
+        </div>
+        <div class="fn-item" data-reveal data-delay="120">
+            <div class="fn-badge">2FN</div>
+            <p>Todo atributo no clave depende completamente de la clave primaria. La tabla <code>contacto_categorias</code> elimina dependencias parciales.</p>
+        </div>
+        <div class="fn-item" data-reveal data-delay="240">
+            <div class="fn-badge">3FN</div>
+            <p>No existen dependencias transitivas. <code>rol_id</code> referencia la tabla <code>roles</code> en lugar de repetir el nombre del rol en cada usuario.</p>
+        </div>
+    </div>
+    <div class="fn-tables" data-reveal data-delay="300">
+        <strong>Tablas:</strong>
+        <span class="fn-table-badge">roles</span>
+        <span class="fn-table-badge">preguntas_secretas</span>
+        <span class="fn-table-badge">usuarios</span>
+        <span class="fn-table-badge">categorias</span>
+        <span class="fn-table-badge">contactos</span>
+        <span class="fn-table-badge">contacto_categorias</span>
+        <span class="fn-table-badge">bitacora_auditoria</span>
+    </div>
+</div>
+
+{% endblock %}

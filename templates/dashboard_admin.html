@@ -1,0 +1,381 @@
+{% extends 'base.html' %}
+{% block title %}Panel de Administración — AgendaPro{% endblock %}
+
+{% block content %}
+
+<!-- Chart data as JSON -->
+<script type="application/json" id="adm-chart-data">
+{
+  "act_dias":   {{ act_7dias | map(attribute='dia') | list | tojson }},
+  "act_cnts":   {{ act_7dias | map(attribute='cnt') | list | tojson }},
+  "log_dias":   {{ logins_7dias | map(attribute='dia') | list | tojson }},
+  "log_cnts":   {{ logins_7dias | map(attribute='cnt') | list | tojson }},
+  "pie_labels": {{ acciones_breakdown | map(attribute='accion') | list | tojson }},
+  "pie_vals":   {{ acciones_breakdown | map(attribute='cnt')    | list | tojson }},
+  "usr_labels": {{ contactos_por_usuario | map(attribute='nombre_completo') | list | tojson }},
+  "usr_vals":   {{ contactos_por_usuario | map(attribute='total') | list | tojson }},
+  "activos":    {{ usuarios_activos }},
+  "inactivos":  {{ usuarios_inactivos }}
+}
+</script>
+
+<!-- ══ HERO ADMIN ══ -->
+<div class="adm-hero">
+    <div class="adm-hero-blob adm-blob-a"></div>
+    <div class="adm-hero-blob adm-blob-b"></div>
+    <div class="adm-hero-content">
+        <div class="adm-hero-left">
+            <span class="adm-crown">👑</span>
+            <div>
+                <p class="adm-hero-greeting">Panel de Administración</p>
+                <h1 class="adm-hero-name">{{ session.nombre }}</h1>
+                <span class="adm-hero-badge">⚡ Administrador del Sistema</span>
+            </div>
+        </div>
+        <div class="adm-hero-actions">
+            <a href="{{ url_for('dashboard') }}" class="adm-btn-dashboard">🏠 Dashboard</a>
+            <a href="{{ url_for('gestionar_usuarios') }}" class="adm-btn-primary">👤 Usuarios</a>
+            <a href="{{ url_for('bitacora') }}" class="adm-btn-secondary">📊 Bitácora</a>
+        </div>
+    </div>
+    <div class="adm-hero-visual">⚙️</div>
+</div>
+
+<!-- ══ STATS SISTEMA ══ -->
+<div class="adm-stats-grid">
+    <div class="adm-stat adm-stat-indigo" data-reveal data-delay="0">
+        <div class="adm-stat-icon">👤</div>
+        <div>
+            <div class="adm-stat-num" data-count="{{ total_usuarios }}">{{ total_usuarios }}</div>
+            <div class="adm-stat-label">Total Usuarios</div>
+        </div>
+        <div class="adm-stat-sub">{{ usuarios_activos }} activos</div>
+    </div>
+    <div class="adm-stat adm-stat-emerald" data-reveal data-delay="80">
+        <div class="adm-stat-icon">👥</div>
+        <div>
+            <div class="adm-stat-num" data-count="{{ total_global_contactos }}">{{ total_global_contactos }}</div>
+            <div class="adm-stat-label">Contactos (global)</div>
+        </div>
+        <div class="adm-stat-sub">{{ en_papelera }} en papelera</div>
+    </div>
+    <div class="adm-stat adm-stat-violet" data-reveal data-delay="160">
+        <div class="adm-stat-icon">🏷️</div>
+        <div>
+            <div class="adm-stat-num" data-count="{{ total_categorias }}">{{ total_categorias }}</div>
+            <div class="adm-stat-label">Categorías</div>
+        </div>
+        <div class="adm-stat-sub">Predefinidas + personalizadas</div>
+    </div>
+    <div class="adm-stat adm-stat-amber" data-reveal data-delay="240">
+        <div class="adm-stat-icon">📋</div>
+        <div>
+            <div class="adm-stat-num" data-count="{{ total_bitacora }}">{{ total_bitacora }}</div>
+            <div class="adm-stat-label">Registros bitácora</div>
+        </div>
+        <div class="adm-stat-sub">Auditoría del sistema</div>
+    </div>
+</div>
+
+<!-- ══ CHARTS ROW ══ -->
+<div class="adm-charts-row">
+    <!-- Line chart: Activity 7 days -->
+    <div class="adm-chart-card" data-reveal data-delay="0">
+        <div class="adm-chart-header">
+            <span class="adm-chart-title">📈 Actividad últimos 7 días</span>
+            <span class="adm-chart-sub">Todos los eventos del sistema</span>
+        </div>
+        <canvas id="lineChart" height="140"></canvas>
+    </div>
+    <!-- Doughnut: user status -->
+    <div class="adm-chart-card adm-chart-sm" data-reveal data-delay="80">
+        <div class="adm-chart-header">
+            <span class="adm-chart-title">🟢 Estado de usuarios</span>
+            <span class="adm-chart-sub">Activos vs inactivos</span>
+        </div>
+        <canvas id="doughnutChart" height="160"></canvas>
+    </div>
+    <!-- Pie: action breakdown -->
+    <div class="adm-chart-card adm-chart-sm" data-reveal data-delay="160">
+        <div class="adm-chart-header">
+            <span class="adm-chart-title">🍩 Tipos de acción</span>
+            <span class="adm-chart-sub">Distribución de eventos</span>
+        </div>
+        <canvas id="pieChart" height="160"></canvas>
+    </div>
+</div>
+
+<!-- Bar chart: contacts per user (full width) -->
+<div class="adm-chart-card adm-chart-wide" data-reveal data-delay="0">
+    <div class="adm-chart-header">
+        <span class="adm-chart-title">📊 Contactos por usuario</span>
+        <span class="adm-chart-sub">Distribución de contactos en el sistema</span>
+    </div>
+    <canvas id="barChart" height="100"></canvas>
+</div>
+
+<!-- ══ GRID PRINCIPAL ══ -->
+<div class="adm-main-grid">
+
+    <!-- Tabla de usuarios -->
+    <div class="card adm-card-wide" data-reveal data-delay="0">
+        <div class="db-card-header db-card-blue">
+            <h3>👤 Gestión de Usuarios</h3>
+            <a href="{{ url_for('gestionar_usuarios') }}" class="btn btn-sm btn-primary">Ver todos</a>
+        </div>
+        <div style="overflow-x:auto">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Email</th>
+                        <th>Rol</th>
+                        <th>Contactos</th>
+                        <th>Estado</th>
+                        <th>Registrado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for u in usuarios_lista %}
+                <tr class="{{ '' if u.activo else 'row-inactive' }}">
+                    <td>
+                        <div style="display:flex;align-items:center;gap:.6rem">
+                            <div class="adm-user-avatar">{{ u.nombre_completo[0] }}</div>
+                            <div>
+                                <div style="font-weight:600;font-size:.875rem">{{ u.nombre_completo }}</div>
+                                <div style="font-size:.75rem;color:var(--text3)">@{{ u.username }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td style="font-size:.82rem;color:var(--text3)">{{ u.email }}</td>
+                    <td>
+                        <span class="badge {{ 'badge-admin' if u.rol == 'administrador' else 'badge-user' }}">
+                            {{ '👑' if u.rol == 'administrador' else '👤' }} {{ u.rol }}
+                        </span>
+                    </td>
+                    <td><span class="adm-count-badge">{{ u.num_contactos }}</span></td>
+                    <td>
+                        <span class="adm-status-badge {{ 'adm-status-on' if u.activo else 'adm-status-off' }}">
+                            {{ '● Activo' if u.activo else '○ Inactivo' }}
+                        </span>
+                    </td>
+                    <td style="font-size:.78rem;color:var(--text3)">{{ u.fecha_creacion[:10] if u.fecha_creacion else '—' }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Actividad reciente -->
+    <div class="card" data-reveal data-delay="60">
+        <div class="db-card-header db-card-purple">
+            <h3>⚡ Actividad Reciente</h3>
+            <a href="{{ url_for('bitacora') }}" class="btn btn-sm btn-secondary">Ver todo</a>
+        </div>
+        <div class="card-body" style="padding:1rem">
+            {% if actividad_reciente %}
+            <div class="adm-activity-list">
+                {% for a in actividad_reciente %}
+                {% set colores = {
+                    'LOGIN':'#2f9e44','LOGOUT':'#868e96',
+                    'CREATE':'#3b5bdb','UPDATE':'#e67700',
+                    'DELETE':'#c92a2a','REGISTRO':'#7c3aed',
+                    'PASSWORD_CHANGE':'#0ca678'
+                } %}
+                {% set color = colores.get(a.accion, '#8892aa') %}
+                <div class="adm-activity-item">
+                    <div class="adm-activity-dot" style="background:{{ color }}"></div>
+                    <div class="adm-activity-body">
+                        <div class="adm-activity-line">
+                            <span class="adm-activity-badge" style="background:{{ color }}22;color:{{ color }}">{{ a.accion }}</span>
+                            <span class="adm-activity-user">{{ a.nombre_completo or a.username or 'Sistema' }}</span>
+                        </div>
+                        {% if a.detalle %}
+                        <div class="adm-activity-detail">{{ a.detalle }}</div>
+                        {% endif %}
+                        <div class="adm-activity-time">{{ a.fecha[:16] if a.fecha else '' }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-msg">Sin actividad registrada.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Contactos por categoría (mis contactos) -->
+    <div class="card" data-reveal data-delay="80">
+        <div class="db-card-header db-card-teal">
+            <h3>📊 Mis Contactos por Categoría</h3>
+        </div>
+        <div class="card-body">
+            {% if por_categoria %}
+            <div class="cat-bars">
+                {% set max_val = por_categoria[0].total if por_categoria else 1 %}
+                {% for cat in por_categoria %}
+                <div class="cat-bar-item">
+                    <div class="cat-bar-label">
+                        <span>{{ cat.icono or '📁' }} {{ cat.nombre }}</span>
+                        <span class="cat-count">{{ cat.total }}</span>
+                    </div>
+                    <div class="cat-bar-track">
+                        <div class="cat-bar-fill" style="width:{{ (cat.total/(max_val or 1)*100)|int }}%;background:{{ cat.color }}"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-msg">Sin datos aún.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Contactos por usuario (mini chart) -->
+    <div class="card" data-reveal data-delay="120">
+        <div class="db-card-header db-card-pink">
+            <h3>👥 Contactos por Usuario</h3>
+        </div>
+        <div class="card-body">
+            {% if contactos_por_usuario %}
+            {% set max_cpu = contactos_por_usuario[0].total if contactos_por_usuario else 1 %}
+            <div class="cat-bars">
+                {% for u in contactos_por_usuario %}
+                <div class="cat-bar-item">
+                    <div class="cat-bar-label">
+                        <span>👤 {{ u.nombre_completo }}</span>
+                        <span class="cat-count">{{ u.total }}</span>
+                    </div>
+                    <div class="cat-bar-track">
+                        <div class="cat-bar-fill" style="width:{{ (u.total/(max_cpu or 1)*100)|int }}%;background:linear-gradient(90deg,#3b5bdb,#7c3aed)"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-msg">Sin datos.</p>
+            {% endif %}
+        </div>
+    </div>
+
+</div><!-- /adm-main-grid -->
+
+<!-- ══ ACCESOS RÁPIDOS ADMIN ══ -->
+<div class="about-section-title" style="margin-top:1.5rem" data-reveal data-delay="0">⚡ Accesos Rápidos</div>
+<div class="adm-quick-grid" data-reveal data-delay="60">
+    <a href="{{ url_for('agregar_contacto') }}"    class="adm-quick adq-green">  <span>➕</span><strong>Agregar Contacto</strong></a>
+    <a href="{{ url_for('listar_contactos') }}"    class="adm-quick adq-blue">   <span>📋</span><strong>Ver Contactos</strong></a>
+    <a href="{{ url_for('gestionar_usuarios') }}"  class="adm-quick adq-indigo"> <span>👤</span><strong>Usuarios</strong></a>
+    <a href="{{ url_for('gestionar_categorias') }}" class="adm-quick adq-violet"><span>🏷️</span><strong>Categorías</strong></a>
+    <a href="{{ url_for('bitacora') }}"            class="adm-quick adq-amber">  <span>📊</span><strong>Bitácora</strong></a>
+    <a href="{{ url_for('exportar_csv') }}"        class="adm-quick adq-teal">   <span>📤</span><strong>Exportar CSV</strong></a>
+    <a href="{{ url_for('papelera') }}"            class="adm-quick adq-red">    <span>🗑️</span><strong>Papelera</strong></a>
+    <a href="{{ url_for('acerca_de') }}"           class="adm-quick adq-gray">   <span>ℹ️</span><strong>Acerca de</strong></a>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    const d = JSON.parse(document.getElementById('adm-chart-data').textContent);
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const grid   = isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.07)';
+    const txt    = isDark ? '#9aa5c4' : '#4a5578';
+    const PIE_COLORS = ['#3b5bdb','#2f9e44','#c92a2a','#e67700','#7c3aed','#0ca678','#868e96','#c2255c'];
+
+    // LINE — activity 7 days
+    new Chart(document.getElementById('lineChart'), {
+        type: 'line',
+        data: {
+            labels: d.act_dias,
+            datasets: [
+                {
+                    label: 'Eventos',
+                    data: d.act_cnts,
+                    borderColor: '#3b5bdb', backgroundColor: 'rgba(59,91,219,.15)',
+                    tension: .4, fill: true, pointRadius: 4, pointHoverRadius: 7,
+                    pointBackgroundColor: '#3b5bdb',
+                },
+                {
+                    label: 'Logins',
+                    data: (() => {
+                        // align login data to same labels
+                        return d.act_dias.map(dia => {
+                            const idx = d.log_dias.indexOf(dia);
+                            return idx >= 0 ? d.log_cnts[idx] : 0;
+                        });
+                    })(),
+                    borderColor: '#2f9e44', backgroundColor: 'rgba(47,158,68,.12)',
+                    tension: .4, fill: true, pointRadius: 4, pointHoverRadius: 7,
+                    pointBackgroundColor: '#2f9e44',
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: txt, font: { size: 11 }, boxWidth: 12 } } },
+            scales: {
+                x: { grid: { color: grid }, ticks: { color: txt, font: { size: 11 } } },
+                y: { grid: { color: grid }, ticks: { color: txt, font: { size: 11 }, stepSize: 1 }, beginAtZero: true }
+            }
+        }
+    });
+
+    // DOUGHNUT — user status
+    new Chart(document.getElementById('doughnutChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Activos', 'Inactivos'],
+            datasets: [{ data: [d.activos, d.inactivos],
+                backgroundColor: ['#2f9e44','#c92a2a'],
+                borderWidth: 3, borderColor: isDark ? '#161b27' : '#fff' }]
+        },
+        options: {
+            responsive: true, cutout: '62%',
+            plugins: { legend: { position: 'bottom', labels: { color: txt, font: { size: 11 }, padding: 10, boxWidth: 12 } } }
+        }
+    });
+
+    // PIE — action breakdown
+    new Chart(document.getElementById('pieChart'), {
+        type: 'doughnut',
+        data: {
+            labels: d.pie_labels,
+            datasets: [{ data: d.pie_vals, backgroundColor: PIE_COLORS,
+                borderWidth: 2, borderColor: isDark ? '#161b27' : '#fff' }]
+        },
+        options: {
+            responsive: true, cutout: '55%',
+            plugins: { legend: { position: 'bottom', labels: { color: txt, font: { size: 10 }, padding: 6, boxWidth: 10 } } }
+        }
+    });
+
+    // BAR — contacts per user
+    new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels: d.usr_labels,
+            datasets: [{
+                label: 'Contactos',
+                data: d.usr_vals,
+                backgroundColor: d.usr_labels.map((_, i) =>
+                    `hsl(${220 + i * 30},70%,55%)`
+                ),
+                borderRadius: 8, borderSkipped: false,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: txt, font: { size: 11 } } },
+                y: { grid: { color: grid }, ticks: { color: txt, font: { size: 11 }, stepSize: 1 }, beginAtZero: true }
+            }
+        }
+    });
+})();
+</script>
+{% endblock %}

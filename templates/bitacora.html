@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+{% block title %}Bitácora — AgendaPro{% endblock %}
+
+{% block content %}
+
+<!-- Chart data passed safely as JSON -->
+<script type="application/json" id="bita-chart-data">
+{
+  "dias":    {{ por_dia | map(attribute='dia')  | list | tojson }},
+  "counts":  {{ por_dia | map(attribute='cnt')  | list | tojson }},
+  "acciones":{{ acciones_breakdown | map(attribute='accion') | list | tojson }},
+  "acCnts":  {{ acciones_breakdown | map(attribute='cnt')    | list | tojson }}
+}
+</script>
+
+<!-- ══ HERO ══ -->
+<div class="bit-hero" data-reveal data-delay="0">
+    <div class="bit-hero-blob bit-blob-a"></div>
+    <div class="bit-hero-blob bit-blob-b"></div>
+    <div class="bit-hero-content">
+        <div>
+            <p class="bit-hero-label">Sistema de Auditoría</p>
+            <h1 class="bit-hero-title">📊 Bitácora de Auditoría</h1>
+            <p class="bit-hero-sub">Registro completo de todas las acciones del sistema</p>
+        </div>
+        <div class="bit-hero-chips">
+            <div class="bit-hero-chip">
+                <span class="bit-chip-num">{{ total_registros }}</span>
+                <span class="bit-chip-lbl">Mostrando</span>
+            </div>
+            <div class="bit-hero-chip">
+                <span class="bit-chip-num">{{ total_hoy }}</span>
+                <span class="bit-chip-lbl">Hoy</span>
+            </div>
+            <div class="bit-hero-chip">
+                <span class="bit-chip-num">{{ logins_hoy }}</span>
+                <span class="bit-chip-lbl">Logins hoy</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══ STATS ACCIONES ══ -->
+<div class="bit-stats-strip" data-reveal data-delay="40">
+    {% set color_map = {
+        'LOGIN':'#2f9e44','LOGOUT':'#868e96',
+        'CREATE':'#3b5bdb','UPDATE':'#e67700',
+        'DELETE':'#c92a2a','REGISTRO':'#7c3aed',
+        'PASSWORD_CHANGE':'#0ca678'
+    } %}
+    {% for s in stats_accion %}
+    {% set col = color_map.get(s.accion, '#8892aa') %}
+    <div class="bit-stat-chip" style="--sc:{{ col }}">
+        <span class="bit-sc-num">{{ s.cnt }}</span>
+        <span class="bit-sc-lbl">{{ s.accion }}</span>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ══ CHARTS ROW ══ -->
+<div class="bit-charts-row" data-reveal data-delay="80">
+    <div class="bit-chart-card">
+        <div class="bit-chart-title">📈 Actividad últimos 14 días</div>
+        <canvas id="lineChart" height="120"></canvas>
+    </div>
+    <div class="bit-chart-card bit-chart-card-sm">
+        <div class="bit-chart-title">🍩 Acciones por tipo</div>
+        <canvas id="pieChart" height="160"></canvas>
+    </div>
+</div>
+
+<!-- ══ TOP USUARIOS ══ -->
+<div class="bit-top-users" data-reveal data-delay="100">
+    <div class="bit-section-title">👥 Usuarios más activos</div>
+    <div class="bit-user-bars">
+        {% if top_usuarios %}
+        {% set max_u = top_usuarios[0].cnt if top_usuarios else 1 %}
+        {% for u in top_usuarios %}
+        <div class="bit-user-bar-item">
+            <div class="bit-ub-avatar">{{ (u.nombre_completo or u.username or 'S')[0]|upper }}</div>
+            <div class="bit-ub-info">
+                <div class="bit-ub-name">{{ u.nombre_completo or u.username or 'Sistema' }}</div>
+                <div class="bit-ub-track">
+                    <div class="bit-ub-fill" style="width:{{ ((u.cnt / (max_u or 1)) * 100)|int }}%"></div>
+                </div>
+            </div>
+            <div class="bit-ub-cnt">{{ u.cnt }}</div>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+
+<!-- ══ FILTROS ══ -->
+<div class="bit-filter-bar" data-reveal data-delay="60">
+    <form class="bit-filter-form" method="GET">
+        <div class="bit-filter-group">
+            <label>⚡ Acción</label>
+            <select name="accion">
+                <option value="">Todas</option>
+                {% for a in acciones_unicas %}
+                <option value="{{ a.accion }}" {{ 'selected' if filtro_accion == a.accion }}>{{ a.accion }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="bit-filter-group">
+            <label>👤 Usuario</label>
+            <input type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Nombre o username">
+        </div>
+        <div class="bit-filter-group">
+            <label>📅 Fecha</label>
+            <input type="date" name="fecha" value="{{ filtro_fecha }}">
+        </div>
+        <button type="submit" class="btn btn-primary">🔍 Filtrar</button>
+        {% if filtro_accion or filtro_usuario or filtro_fecha %}
+        <a href="{{ url_for('bitacora') }}" class="btn btn-secondary">✕ Limpiar</a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- ══ TIMELINE ══ -->
+<div class="bit-timeline-wrap" data-reveal data-delay="120">
+    <div class="bit-timeline-header">
+        <span class="bit-tl-count">{{ total_registros }} registros</span>
+        <span class="bit-tl-hint">Mostrando los más recientes primero</span>
+    </div>
+
+    {% if registros %}
+    <div class="bit-timeline">
+        {% for r in registros %}
+        {% if r.accion == 'LOGIN' %}{% set col = '#2f9e44' %}{% set bg = '#d3f9d8' %}
+        {% elif r.accion == 'LOGOUT' %}{% set col = '#868e96' %}{% set bg = '#f1f3f5' %}
+        {% elif r.accion == 'CREATE' %}{% set col = '#3b5bdb' %}{% set bg = '#eef1ff' %}
+        {% elif r.accion == 'UPDATE' %}{% set col = '#e67700' %}{% set bg = '#fff3bf' %}
+        {% elif r.accion == 'DELETE' %}{% set col = '#c92a2a' %}{% set bg = '#ffe3e3' %}
+        {% elif r.accion == 'REGISTRO' %}{% set col = '#7c3aed' %}{% set bg = '#f3f0ff' %}
+        {% elif r.accion == 'PASSWORD_CHANGE' %}{% set col = '#0ca678' %}{% set bg = '#c3fae8' %}
+        {% else %}{% set col = '#8892aa' %}{% set bg = '#f1f3f5' %}
+        {% endif %}
+
+        <div class="bit-tl-item">
+            <div class="bit-tl-dot" style="background:{{ col }}"></div>
+            <div class="bit-tl-line"></div>
+            <div class="bit-tl-card">
+                <div class="bit-tl-card-left">
+                    <span class="bit-tl-badge" style="background:{{ bg }};color:{{ col }};border-color:{{ col }}33">
+                        {{ r.accion }}
+                    </span>
+                    <span class="bit-tl-user">
+                        {% if r.nombre_completo %}{{ r.nombre_completo }}{% elif r.username %}@{{ r.username }}{% else %}Sistema{% endif %}
+                    </span>
+                    {% if r.detalle %}
+                    <span class="bit-tl-detail">{{ r.detalle }}</span>
+                    {% endif %}
+                    {% if r.tabla_afectada %}
+                    <span class="bit-tl-table">📋 {{ r.tabla_afectada }}</span>
+                    {% endif %}
+                </div>
+                <div class="bit-tl-card-right">
+                    <span class="bit-tl-time">{{ r.fecha[:16] if r.fecha else '' }}</span>
+                    {% if r.ip_address %}
+                    <span class="bit-tl-ip">🌐 {{ r.ip_address }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="bit-empty">
+        <div class="bit-empty-icon">📭</div>
+        <p>No hay registros con los filtros seleccionados.</p>
+        <a href="{{ url_for('bitacora') }}" class="btn btn-secondary">Ver todos</a>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    const raw  = JSON.parse(document.getElementById('bita-chart-data').textContent);
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const gridCol = isDark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)';
+    const txtCol  = isDark ? '#9aa5c4' : '#4a5578';
+
+    // Line chart
+    new Chart(document.getElementById('lineChart'), {
+        type: 'line',
+        data: {
+            labels: raw.dias,
+            datasets: [{
+                label: 'Eventos',
+                data: raw.counts,
+                borderColor: '#3b5bdb',
+                backgroundColor: 'rgba(59,91,219,.12)',
+                tension: .4, fill: true,
+                pointBackgroundColor: '#3b5bdb',
+                pointRadius: 4, pointHoverRadius: 6,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: gridCol }, ticks: { color: txtCol, font: { size: 11 } } },
+                y: { grid: { color: gridCol }, ticks: { color: txtCol, font: { size: 11 }, stepSize: 1 }, beginAtZero: true }
+            }
+        }
+    });
+
+    // Pie / Doughnut chart
+    const PIE_COLORS = ['#3b5bdb','#2f9e44','#c92a2a','#e67700','#7c3aed','#0ca678','#868e96','#c2255c'];
+    new Chart(document.getElementById('pieChart'), {
+        type: 'doughnut',
+        data: {
+            labels: raw.acciones,
+            datasets: [{ data: raw.acCnts, backgroundColor: PIE_COLORS, borderWidth: 2,
+                         borderColor: isDark ? '#161b27' : '#ffffff' }]
+        },
+        options: {
+            responsive: true,
+            cutout: '60%',
+            plugins: {
+                legend: { position: 'right', labels: { color: txtCol, font: { size: 11 }, boxWidth: 12, padding: 10 } }
+            }
+        }
+    });
+})();
+</script>
+{% endblock %}

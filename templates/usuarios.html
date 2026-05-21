@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% block title %}Usuarios - AgendaPro{% endblock %}
+{% block content %}
+
+<!-- ══ HERO ══ -->
+<div class="usr-hero" data-reveal data-delay="0">
+    <div class="usr-hero-blob usr-blob-a"></div>
+    <div class="usr-hero-blob usr-blob-b"></div>
+    <div class="usr-hero-content">
+        <div>
+            <p class="usr-hero-greeting">Panel de Administración</p>
+            <h1 class="usr-hero-title">⚙️ Mantenimiento de Usuarios</h1>
+        </div>
+        <div class="usr-hero-stats">
+            <div class="usr-hstat">
+                <span class="usr-hstat-num">{{ usuarios|length }}</span>
+                <span class="usr-hstat-lbl">Total</span>
+            </div>
+            <div class="usr-hstat">
+                <span class="usr-hstat-num">{{ usuarios|selectattr('activo')|list|length }}</span>
+                <span class="usr-hstat-lbl">Activos</span>
+            </div>
+            <div class="usr-hstat">
+                <span class="usr-hstat-num">{{ usuarios|selectattr('rol_nombre','equalto','administrador')|list|length }}</span>
+                <span class="usr-hstat-lbl">Admins</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══ TABLA ══ -->
+<div class="usr-table-wrap" data-reveal data-delay="80">
+    <div class="usr-table-header">
+        <div class="usr-search-wrap">
+            <span class="usr-search-icon">🔍</span>
+            <input type="text" id="usrSearch" placeholder="Buscar usuario..." oninput="filterUsers(this.value)">
+        </div>
+    </div>
+
+    <div class="usr-cards" id="usrCards">
+        {% for u in usuarios %}
+        <div class="usr-card {{ 'usr-card-inactive' if not u.activo }}" data-name="{{ u.nombre_completo|lower }} {{ u.username|lower }}">
+            <div class="usr-card-avatar {{ 'usr-av-admin' if u.rol_nombre == 'administrador' else 'usr-av-user' }}">
+                {{ u.nombre_completo[0]|upper }}
+            </div>
+            <div class="usr-card-info">
+                <div class="usr-card-name">
+                    {{ u.nombre_completo }}
+                    {% if not u.activo %}<span class="usr-inactive-tag">Inactivo</span>{% endif %}
+                </div>
+                <div class="usr-card-username">@{{ u.username }}</div>
+                <div class="usr-card-email">{{ u.email }}</div>
+            </div>
+            <div class="usr-card-meta">
+                <span class="usr-role-badge {{ 'usr-role-admin' if u.rol_nombre == 'administrador' else 'usr-role-user' }}">
+                    {{ '👑' if u.rol_nombre == 'administrador' else '👤' }} {{ u.rol_nombre }}
+                </span>
+                <span class="usr-status-dot {{ 'usr-dot-on' if u.activo else 'usr-dot-off' }}">
+                    {{ '● Activo' if u.activo else '○ Inactivo' }}
+                </span>
+            </div>
+            <div class="usr-card-actions">
+                <button class="usr-edit-btn"
+                    onclick="editUser({{ u.id }}, '{{ u.nombre_completo|replace("'", "\\'") }}', '{{ u.email }}', {{ u.rol_id }}, {{ 1 if u.activo else 0 }})">
+                    ✏️ Editar
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- ══ MODAL EDITAR ══ -->
+<div id="editUserModal" class="modal" style="display:none">
+    <div class="modal-box usr-modal-box">
+        <div class="usr-modal-header">
+            <div class="usr-modal-icon">✏️</div>
+            <div>
+                <h3>Editar Usuario</h3>
+                <p>Modifica los datos del usuario seleccionado</p>
+            </div>
+        </div>
+        <form id="editUserForm" method="POST">
+            <div class="usr-modal-body">
+                <div class="form-group">
+                    <label>👤 Nombre Completo</label>
+                    <input type="text" name="nombre_completo" id="euNombre" required placeholder="Nombre completo">
+                </div>
+                <div class="form-group">
+                    <label>📧 Email</label>
+                    <input type="email" name="email" id="euEmail" required placeholder="correo@ejemplo.com">
+                </div>
+                <div class="usr-modal-row">
+                    <div class="form-group">
+                        <label>🛡️ Rol</label>
+                        <select name="rol_id" id="euRol">
+                            {% for r in roles %}
+                            <option value="{{ r.id }}">{{ r.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Estado</label>
+                        <label class="usr-toggle-wrap">
+                            <input type="checkbox" name="activo" id="euActivo">
+                            <span class="usr-toggle-slider"></span>
+                            <span class="usr-toggle-label" id="euActivoLabel">Activo</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="usr-modal-footer">
+                <button type="button" class="btn btn-secondary"
+                    onclick="document.getElementById('editUserModal').style.display='none'">Cancelar</button>
+                <button type="submit" class="btn btn-primary">💾 Guardar Cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function editUser(id, nombre, email, rol_id, activo) {
+    document.getElementById('editUserForm').action = '/usuarios/editar/' + id;
+    document.getElementById('euNombre').value = nombre;
+    document.getElementById('euEmail').value = email;
+    document.getElementById('euRol').value = rol_id;
+    const chk = document.getElementById('euActivo');
+    chk.checked = activo == 1;
+    document.getElementById('euActivoLabel').textContent = activo == 1 ? 'Activo' : 'Inactivo';
+    chk.addEventListener('change', function() {
+        document.getElementById('euActivoLabel').textContent = this.checked ? 'Activo' : 'Inactivo';
+    });
+    document.getElementById('editUserModal').style.display = 'flex';
+}
+function filterUsers(q) {
+    q = q.toLowerCase();
+    document.querySelectorAll('.usr-card').forEach(card => {
+        card.style.display = card.dataset.name.includes(q) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

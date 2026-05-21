@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}Categorías — AgendaPro{% endblock %}
+{% block content %}
+
+<!-- ══ HERO ══ -->
+<div class="cat-hero" data-reveal data-delay="0">
+    <div class="cat-hero-blob cat-blob-a"></div>
+    <div class="cat-hero-blob cat-blob-b"></div>
+    <div class="cat-hero-content">
+        <div>
+            <p class="cat-hero-label">Organización</p>
+            <h1 class="cat-hero-title">🏷️ Categorías</h1>
+            <p class="cat-hero-sub">
+                {% if session.rol == 'administrador' %}
+                Administra las categorías globales — visibles para todos los usuarios
+                {% else %}
+                Estas categorías están disponibles para todos los usuarios de AgendaPro
+                {% endif %}
+            </p>
+        </div>
+        <div class="cat-hero-badge-wrap">
+            <span class="cat-hero-count">{{ categorias|length }}</span>
+            <span class="cat-hero-count-lbl">categorías activas</span>
+        </div>
+    </div>
+</div>
+
+{% if session.rol == 'administrador' %}
+<!-- ══ CREAR CATEGORÍA (solo admin) ══ -->
+<div class="cat-create-card" data-reveal data-delay="50">
+    <div class="cat-create-header">
+        <span class="cat-create-icon">➕</span>
+        <div>
+            <div class="cat-create-title">Nueva Categoría Global</div>
+            <div class="cat-create-sub">Visible para todos los usuarios del sistema</div>
+        </div>
+    </div>
+    <form action="{{ url_for('crear_categoria') }}" method="POST" class="cat-create-form">
+        <div class="cat-cf-field">
+            <label>Nombre</label>
+            <input type="text" name="nombre" placeholder="Ej: Familia, Trabajo, VIP…" required>
+        </div>
+        <div class="cat-cf-field cat-cf-sm">
+            <label>Color</label>
+            <input type="color" name="color" value="#3b5bdb" class="cat-color-input">
+        </div>
+        <div class="cat-cf-field cat-cf-sm">
+            <label>Ícono</label>
+            <input type="text" name="icono" placeholder="📁" maxlength="4" value="📁" class="cat-icon-input">
+        </div>
+        <button type="submit" class="btn btn-primary cat-cf-btn">Crear Categoría</button>
+    </form>
+</div>
+{% else %}
+<!-- ══ AVISO USUARIO ══ -->
+<div class="cat-info-banner" data-reveal data-delay="50">
+    <span class="cat-info-icon">ℹ️</span>
+    <div>
+        <strong>Solo lectura</strong>
+        <p>Las categorías son gestionadas por el administrador. Puedes usarlas al agregar o editar contactos.</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- ══ GRID DE CATEGORÍAS ══ -->
+<div class="cat-grid" data-reveal data-delay="100">
+    {% for cat in categorias %}
+    <div class="cat-gcard" style="--cat-c:{{ cat.color }}">
+        <div class="cat-gcard-top">
+            <div class="cat-gcard-icon" style="background:{{ cat.color }}22;color:{{ cat.color }}">{{ cat.icono or '📁' }}</div>
+            <div class="cat-gcard-info">
+                <div class="cat-gcard-name">{{ cat.nombre }}</div>
+                <div class="cat-gcard-count">{{ cat.total_contactos }} contacto(s)</div>
+            </div>
+            {% if cat.es_predefinida %}
+            <span class="cat-gcard-pill">Global</span>
+            {% endif %}
+        </div>
+        <div class="cat-gcard-bar">
+            <div class="cat-gcard-fill" style="background:{{ cat.color }}"></div>
+        </div>
+        <div class="cat-gcard-footer">
+            <a href="{{ url_for('listar_contactos') }}?categoria={{ cat.id }}" class="cat-gcard-view">
+                👁️ Ver contactos
+            </a>
+            {% if session.rol == 'administrador' %}
+            <div class="cat-gcard-actions">
+                <button class="cat-gcard-btn cat-btn-edit"
+                    onclick="editCat({{ cat.id }}, '{{ cat.nombre|replace("'","\\'")|replace('"','\\"') }}', '{{ cat.color }}', '{{ cat.icono }}')">
+                    ✏️
+                </button>
+                <form action="{{ url_for('eliminar_categoria', cid=cat.id) }}" method="POST" style="display:inline"
+                      data-confirm="Se quitará '{{ cat.nombre }}' de todos los contactos que la tengan asignada."
+                      data-confirm-danger
+                      data-confirm-title="¿Eliminar categoría?"
+                      data-confirm-btn="🗑️ Sí, eliminar">
+                    <button type="submit" class="cat-gcard-btn cat-btn-del">🗑️</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="cat-empty" style="grid-column:1/-1">
+        <div class="cat-empty-icon">🏷️</div>
+        <p>No hay categorías aún.</p>
+        {% if session.rol == 'administrador' %}
+        <small>Crea la primera usando el formulario de arriba.</small>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ══ MODAL EDITAR (solo admin) ══ -->
+{% if session.rol == 'administrador' %}
+<div id="editModal" class="modal" style="display:none">
+    <div class="modal-box cat-edit-modal">
+        <div class="cat-modal-header">
+            <span>✏️</span>
+            <div>
+                <h3>Editar Categoría</h3>
+                <p>Los cambios afectan a todos los usuarios</p>
+            </div>
+        </div>
+        <form id="editCatForm" method="POST">
+            <div class="cat-modal-body">
+                <div class="form-group">
+                    <label>Nombre</label>
+                    <input type="text" name="nombre" id="editNombre" required placeholder="Nombre de categoría">
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:.85rem">
+                    <div class="form-group">
+                        <label>Color</label>
+                        <input type="color" name="color" id="editColor">
+                    </div>
+                    <div class="form-group">
+                        <label>Ícono (emoji)</label>
+                        <input type="text" name="icono" id="editIcono" maxlength="4" placeholder="📁">
+                    </div>
+                </div>
+            </div>
+            <div class="cat-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">💾 Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function editCat(id, nombre, color, icono) {
+    document.getElementById('editCatForm').action = '/categorias/editar/' + id;
+    document.getElementById('editNombre').value = nombre;
+    document.getElementById('editColor').value  = color;
+    document.getElementById('editIcono').value  = icono;
+    document.getElementById('editModal').style.display = 'flex';
+}
+function closeModal() { document.getElementById('editModal').style.display = 'none'; }
+</script>
+{% endif %}
+
+{% endblock %}

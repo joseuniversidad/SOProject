@@ -1,0 +1,285 @@
+{% extends 'base.html' %}
+{% block title %}Correos Enviados — AgendaPro{% endblock %}
+
+{% block content %}
+
+<!-- ══ HERO ══ -->
+<div class="ce-hero" data-reveal data-delay="0">
+    <div class="ce-hero-blob ce-blob-a"></div>
+    <div class="ce-hero-blob ce-blob-b"></div>
+    <div class="ce-hero-inner">
+        <div class="ce-hero-text">
+            <p class="ce-hero-label">Bandeja de salida</p>
+            <h1 class="ce-hero-title">📧 Correos Enviados</h1>
+            <p class="ce-hero-sub">Responde directamente — las respuestas de Gmail aparecen aquí automáticamente</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+            <div class="ce-hero-stats">
+                <div class="ce-hstat">
+                    <span class="ce-hstat-num">{{ total }}</span>
+                    <span class="ce-hstat-lbl">Enviados</span>
+                </div>
+                <div class="ce-hstat">
+                    <span class="ce-hstat-num" style="color:#2f9e44">{{ enviados_ok }}</span>
+                    <span class="ce-hstat-lbl">Exitosos</span>
+                </div>
+                {% if sin_leer %}
+                <div class="ce-hstat">
+                    <span class="ce-hstat-num" style="color:#e03131">{{ sin_leer }}</span>
+                    <span class="ce-hstat-lbl">Sin leer</span>
+                </div>
+                {% endif %}
+            </div>
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                <button class="ce-sync-btn" id="sync-btn" onclick="syncNow()">🔄 Sincronizar</button>
+                <a href="{{ url_for('papelera_correos') }}" class="ce-sync-btn" style="text-decoration:none">🗑️ Papelera</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barra de estado sync -->
+<div id="sync-bar" class="ce-sync-bar" style="display:none">🔄 Revisando buzón…</div>
+
+<!-- ══ HILOS ══ -->
+{% if correos %}
+<div class="ce-list" data-reveal data-delay="60">
+    {% for c in correos %}
+    {% set replies = recibidos_map.get(c.id, []) %}
+
+    <div class="ce-thread" id="thread-{{ c.id }}">
+
+        <!-- ── Encabezado del hilo ── -->
+        <div class="ce-thread-label">
+            <span class="ce-tl-to">
+                Para: <strong>{{ c.destinatario_nombre or c.destinatario_email }}</strong>
+                <span class="ce-to-email">&lt;{{ c.destinatario_email }}&gt;</span>
+            </span>
+            <div style="display:flex;align-items:center;gap:.5rem">
+                {% if replies %}<span class="ce-badge ce-badge-replies">💬 {{ replies|length }}</span>{% endif %}
+                <span class="ce-date">{{ c.fecha[:16].replace('T',' ') }}</span>
+                <button class="ce-del-btn" onclick="eliminarEnviado({{ c.id }}, this)" title="Papelera">🗑️</button>
+            </div>
+        </div>
+
+        <!-- ── Burbuja enviada (azul, derecha) ── -->
+        <div class="ce-bubble-wrap ce-bubble-out">
+            <div class="ce-bubble-col">
+                <div class="ce-bubble-meta">
+                    <span class="ce-bubble-who">
+                        {% if es_admin %}{{ c.remitente_nombre }}{% else %}Tú{% endif %}
+                    </span>
+                    <span class="ce-date">{{ c.fecha[11:16] }}</span>
+                    <span class="ce-badge {% if c.enviado_ok %}ce-badge-ok{% else %}ce-badge-err{% endif %}" style="font-size:.62rem">
+                        {% if c.enviado_ok %}✓{% else %}✗{% endif %}
+                    </span>
+                    {% if c.tiene_adjunto %}<span title="{{ c.nombre_adjunto }}">📎</span>{% endif %}
+                </div>
+                <div class="ce-bubble ce-bubble-sent">
+                    <div class="ce-bubble-subj">{{ c.asunto }}</div>
+                    {{ c.cuerpo }}
+                </div>
+            </div>
+            <div class="ce-bubble-av ce-av-out">
+                {% if es_admin %}{{ c.remitente_nombre[0]|upper }}{% else %}{{ session.nombre[0]|upper }}{% endif %}
+            </div>
+        </div>
+
+        <!-- ── Respuestas recibidas (verde, izquierda) ── -->
+        {% for r in replies %}
+        <div class="ce-bubble-wrap ce-bubble-in" id="recv-{{ r.id }}">
+            <div class="ce-bubble-av ce-av-in">{{ (r.remitente_nombre or r.remitente_email)[0]|upper }}</div>
+            <div class="ce-bubble-col">
+                <div class="ce-bubble-meta">
+                    {% if not r.leido %}<span class="ce-recv-dot"></span>{% endif %}
+                    <span class="ce-bubble-who">{{ r.remitente_nombre or r.remitente_email }}</span>
+                    <span class="ce-date">{{ r.fecha[11:16] }} · {{ r.fecha[:10] }}</span>
+                    <button class="ce-del-btn" onclick="eliminarRecibido({{ r.id }}, this)">🗑️</button>
+                </div>
+                <div class="ce-bubble ce-bubble-recv">{{ r.cuerpo }}</div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- ── Barra de acción del hilo ── -->
+        <div class="ce-thread-actions">
+            <button class="ce-reply-toggle" id="rt-{{ c.id }}"
+                    onclick="toggleReply({{ c.id }}, '{{ c.destinatario_email|replace("'","\\'") }}', '{{ (c.destinatario_nombre or '')|replace("'","\\'") }}', '{{ c.asunto|replace("'","\\'") }}', {{ c.contacto_id or 'null' }})">
+                ↩ Responder
+            </button>
+        </div>
+
+        <!-- ── Caja de respuesta inline (oculta por defecto) ── -->
+        <div class="ce-inline-reply" id="ir-{{ c.id }}">
+            <form action="{{ url_for('responder_correo') }}" method="POST" enctype="multipart/form-data"
+                  class="ce-ir-form" id="irf-{{ c.id }}">
+                <input type="hidden" name="destinatario_email"  id="ir-email-{{ c.id }}">
+                <input type="hidden" name="destinatario_nombre" id="ir-nombre-{{ c.id }}">
+                <input type="hidden" name="contacto_id"         id="ir-cid-{{ c.id }}">
+                <div class="ce-ir-header">
+                    <span class="ce-ir-para" id="ir-para-{{ c.id }}"></span>
+                    <button type="button" class="ce-ir-close" onclick="closeReply({{ c.id }})">✕ Cancelar</button>
+                </div>
+                <input type="text" name="asunto" id="ir-asunto-{{ c.id }}"
+                       class="ce-ir-input" placeholder="Asunto…" required>
+                <textarea name="cuerpo" id="ir-cuerpo-{{ c.id }}"
+                          class="ce-ir-textarea" rows="4"
+                          placeholder="Escribe tu respuesta…" required></textarea>
+                <div class="ce-ir-foot">
+                    <label class="ce-ir-file-label" for="ir-file-{{ c.id }}">
+                        📎 Adjunto
+                        <input type="file" name="archivo" id="ir-file-{{ c.id }}" style="display:none"
+                               onchange="document.getElementById('ir-fname-{{ c.id }}').textContent = this.files[0]?.name || ''">
+                    </label>
+                    <span class="ce-ir-fname" id="ir-fname-{{ c.id }}"></span>
+                    <div style="margin-left:auto;display:flex;gap:.5rem">
+                        <button type="button" class="btn btn-secondary" onclick="closeReply({{ c.id }})">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">📨 Enviar</button>
+                    </div>
+                </div>
+                <!-- Footer preview mini -->
+                <div class="ce-ir-preview">
+                    📚 Sistemas Op. II · 👨‍🏫 Ing. MA. Erick Alvarez · 👤 Jose Alberto Cayetano Fuentes
+                    <span id="ir-sig-{{ c.id }}"></span>
+                </div>
+            </form>
+        </div>
+
+    </div><!-- /.ce-thread -->
+    {% endfor %}
+</div>
+
+{% else %}
+<div class="ce-empty" data-reveal data-delay="60">
+    <div class="ce-empty-icon">📭</div>
+    <h3>Sin correos enviados</h3>
+    <p>Aún no se ha enviado ningún correo. Hazlo desde la vista de contactos.</p>
+    <a href="{{ url_for('listar_contactos') }}" class="btn btn-primary">👥 Ir a Contactos</a>
+</div>
+{% endif %}
+
+<script>
+const _senderName = {{ session.nombre | tojson }};
+const _senderRol  = {{ session.rol   | tojson }};
+
+// ─── Toggle reply box ───────────────────────────────────────
+function toggleReply(id, email, nombre, asunto, cid) {
+    const box   = document.getElementById('ir-' + id);
+    const isOpen = box.classList.contains('ce-ir-open');
+    // Cerrar todos los demás
+    document.querySelectorAll('.ce-inline-reply.ce-ir-open').forEach(b => {
+        b.classList.remove('ce-ir-open');
+        const tid = b.id.replace('ir-','');
+        const btn = document.getElementById('rt-' + tid);
+        if (btn) btn.textContent = '↩ Responder';
+    });
+    if (!isOpen) {
+        // Pre-llenar
+        document.getElementById('ir-email-'  + id).value = email;
+        document.getElementById('ir-nombre-' + id).value = nombre;
+        document.getElementById('ir-cid-'    + id).value = cid || '';
+        const subj = asunto.startsWith('Re:') ? asunto : 'Re: ' + asunto;
+        document.getElementById('ir-asunto-' + id).value = subj;
+        document.getElementById('ir-para-'   + id).textContent =
+            'Para: ' + (nombre || email) + ' <' + email + '>';
+        const sig = _senderRol === 'administrador'
+            ? ' · 📨 Administrador de AgendaPro'
+            : ' · 📨 ' + _senderName + ' de AgendaPro';
+        document.getElementById('ir-sig-' + id).textContent = sig;
+        document.getElementById('ir-fname-' + id).textContent = '';
+
+        box.classList.add('ce-ir-open');
+        const btn = document.getElementById('rt-' + id);
+        if (btn) btn.textContent = '▲ Cerrar';
+        // Focus en el textarea
+        setTimeout(() => document.getElementById('ir-cuerpo-' + id).focus(), 180);
+        // Scroll suave al box
+        setTimeout(() => box.scrollIntoView({behavior:'smooth', block:'nearest'}), 200);
+    }
+}
+function closeReply(id) {
+    const box = document.getElementById('ir-' + id);
+    box.classList.remove('ce-ir-open');
+    const btn = document.getElementById('rt-' + id);
+    if (btn) btn.textContent = '↩ Responder';
+}
+
+// ─── Eliminar enviado ────────────────────────────────────────
+function eliminarEnviado(id, btn) {
+    Swal.fire({
+        title: '¿Mover a la papelera?',
+        text: 'Podrás restaurarlo desde la papelera de correos.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#c92a2a',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: '🗑️ Sí, mover',
+        cancelButtonText: 'Cancelar',
+        reverseButtons: true,
+        focusCancel: true,
+    }).then(r => {
+        if (!r.isConfirmed) return;
+        fetch('/correos/eliminar/' + id, {method:'POST'})
+            .then(res => res.json()).then(d => {
+                if (d.ok) {
+                    const t = document.getElementById('thread-' + id);
+                    t.style.transition = 'opacity .3s, transform .3s';
+                    t.style.opacity = '0'; t.style.transform = 'translateX(30px)';
+                    setTimeout(() => t.remove(), 320);
+                    Swal.fire({ title: 'Movido', text: 'Correo enviado a la papelera.', icon: 'success', timer: 1800, showConfirmButton: false });
+                }
+            });
+    });
+}
+function eliminarRecibido(id, btn) {
+    Swal.fire({
+        title: '¿Mover a la papelera?',
+        text: 'Podrás restaurar esta respuesta desde la papelera.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#c92a2a',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: '🗑️ Sí, mover',
+        cancelButtonText: 'Cancelar',
+        reverseButtons: true,
+        focusCancel: true,
+    }).then(r => {
+        if (!r.isConfirmed) return;
+        fetch('/correos/recibidos/eliminar/' + id, {method:'POST'})
+            .then(res => res.json()).then(d => {
+                if (d.ok) {
+                    const c = document.getElementById('recv-' + id);
+                    c.style.transition = 'opacity .3s';
+                    c.style.opacity = '0';
+                    setTimeout(() => c.remove(), 320);
+                    Swal.fire({ title: 'Movido', text: 'Respuesta enviada a la papelera.', icon: 'success', timer: 1800, showConfirmButton: false });
+                }
+            });
+    });
+}
+
+// ─── Auto-sincronización al abrir ───────────────────────────
+function syncNow() {
+    const bar = document.getElementById('sync-bar');
+    const btn = document.getElementById('sync-btn');
+    bar.style.display = 'block';
+    bar.textContent = '🔄 Revisando buzón…';
+    btn.disabled = true; btn.textContent = '⏳…';
+    fetch('/correos/sincronizar-ajax', {method:'POST'})
+        .then(r => r.json())
+        .then(d => {
+            btn.disabled = false; btn.textContent = '🔄 Sincronizar';
+            if (d.found > 0) {
+                bar.textContent = '📬 ' + d.found + ' respuesta(s) nueva(s) — recargando…';
+                setTimeout(() => window.location.reload(), 900);
+            } else {
+                bar.textContent = '✅ Sin novedades.';
+                setTimeout(() => bar.style.display = 'none', 2200);
+            }
+        })
+        .catch(() => { btn.disabled = false; btn.textContent = '🔄 Sincronizar'; bar.style.display = 'none'; });
+}
+document.addEventListener('DOMContentLoaded', syncNow);
+</script>
+
+{% endblock %}

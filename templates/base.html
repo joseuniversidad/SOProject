@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Agenda de Contactos{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+</head>
+<body>
+
+{% if session.user_id %}
+
+{% if session.rol == 'administrador' %}
+<!-- ══════════════ NAVBAR ADMINISTRADOR ══════════════ -->
+<nav class="navbar navbar-admin">
+    <div class="nav-brand">
+        <span class="nav-logo">📇</span>
+        <span class="nav-title">AgendaPro</span>
+        <span class="nav-admin-badge">ADMIN</span>
+    </div>
+    <div class="nav-menu">
+        <a href="{{ url_for('dashboard') }}" class="nav-link nav-link-solid">🏠 Dashboard</a>
+
+        <div class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle">👥 Contactos <span class="arrow">▾</span></button>
+            <div class="dropdown-menu">
+                <a href="{{ url_for('agregar_contacto') }}" class="dropdown-item">➕ Agregar Contacto</a>
+                <a href="{{ url_for('listar_contactos') }}" class="dropdown-item">📋 Listar Contactos</a>
+                <a href="{{ url_for('listar_contactos') }}?favoritos=1" class="dropdown-item">⭐ Favoritos</a>
+                <a href="{{ url_for('listar_contactos') }}#filtro-categoria" class="dropdown-item">📂 Por Categoría</a>
+                <div class="dropdown-divider"></div>
+                <a href="{{ url_for('papelera') }}" class="dropdown-item">🗑️ Papelera</a>
+                <a href="{{ url_for('exportar_csv') }}" class="dropdown-item">📤 Exportar CSV</a>
+            </div>
+        </div>
+
+        <div class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle">🏷️ Categorías <span class="arrow">▾</span></button>
+            <div class="dropdown-menu">
+                <a href="{{ url_for('gestionar_categorias') }}" class="dropdown-item">📁 Gestionar Categorías</a>
+            </div>
+        </div>
+
+        <a href="{{ url_for('correos_enviados') }}" class="nav-link">📧 Correos</a>
+
+        <a href="{{ url_for('mensajes') }}" class="nav-link nav-msg-link">
+            💬 Mensajes <span class="nav-msg-badge" id="nav-badge-admin" style="display:none">0</span>
+        </a>
+
+        <div class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle nav-admin-toggle">⚙️ Administración <span class="arrow">▾</span></button>
+            <div class="dropdown-menu">
+                <a href="{{ url_for('gestionar_usuarios') }}" class="dropdown-item">👤 Mantenimiento Usuarios</a>
+                <a href="{{ url_for('bitacora') }}" class="dropdown-item">📊 Bitácora de Auditoría</a>
+            </div>
+        </div>
+
+        <a href="{{ url_for('acerca_de') }}" class="nav-link">ℹ️ Acerca de</a>
+    </div>
+    <div class="nav-actions">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Cambiar tema">🌙</button>
+        <div class="nav-item dropdown">
+            <button class="nav-link user-btn dropdown-toggle">
+                <span class="nav-user-avatar">{{ session.nombre[0]|upper }}</span>
+                {{ session.nombre.split()[0] }} <span class="arrow">▾</span>
+            </button>
+            <div class="dropdown-menu dropdown-right">
+                <div class="dropdown-user-header">
+                    <strong>{{ session.nombre }}</strong>
+                    <small>👑 Administrador</small>
+                </div>
+                <div class="dropdown-divider"></div>
+                <a href="{{ url_for('perfil') }}" class="dropdown-item">🔧 Mi Perfil</a>
+                <div class="dropdown-divider"></div>
+                <a href="{{ url_for('logout') }}" class="dropdown-item danger">🚪 Cerrar Sesión</a>
+            </div>
+        </div>
+    </div>
+    <button class="hamburger" onclick="toggleMobileMenu()">☰</button>
+</nav>
+
+{% else %}
+<!-- ══════════════ NAVBAR USUARIO ESTÁNDAR ══════════════ -->
+<nav class="navbar navbar-user">
+    <div class="nav-brand">
+        <span class="nav-logo">📇</span>
+        <span class="nav-title">AgendaPro</span>
+    </div>
+    <div class="nav-menu">
+        <a href="{{ url_for('dashboard') }}" class="nav-link nav-link-solid">🏠 Inicio</a>
+
+        <div class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle">👥 Mis Contactos <span class="arrow">▾</span></button>
+            <div class="dropdown-menu">
+                <a href="{{ url_for('agregar_contacto') }}" class="dropdown-item">➕ Agregar Contacto</a>
+                <a href="{{ url_for('listar_contactos') }}" class="dropdown-item">📋 Ver Todos</a>
+                <a href="{{ url_for('listar_contactos') }}?favoritos=1" class="dropdown-item">⭐ Favoritos</a>
+                <div class="dropdown-divider"></div>
+                <a href="{{ url_for('papelera') }}" class="dropdown-item">🗑️ Papelera</a>
+                <a href="{{ url_for('exportar_csv') }}" class="dropdown-item">📤 Exportar CSV</a>
+            </div>
+        </div>
+
+        <div class="nav-item dropdown">
+            <button class="nav-link dropdown-toggle">🏷️ Categorías <span class="arrow">▾</span></button>
+            <div class="dropdown-menu">
+                <a href="{{ url_for('gestionar_categorias') }}" class="dropdown-item">📁 Mis Categorías</a>
+            </div>
+        </div>
+
+        <a href="{{ url_for('correos_enviados') }}" class="nav-link">📧 Correos</a>
+
+        <a href="{{ url_for('mensajes') }}" class="nav-link nav-msg-link">
+            💬 Mensajes <span class="nav-msg-badge" id="nav-badge-user" style="display:none">0</span>
+        </a>
+
+        <a href="{{ url_for('acerca_de') }}" class="nav-link">ℹ️ Ayuda</a>
+    </div>
+    <div class="nav-actions">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Cambiar tema">🌙</button>
+        <div class="nav-item dropdown">
+            <button class="nav-link user-btn dropdown-toggle">
+                <span class="nav-user-avatar nav-user-av-blue">{{ session.nombre[0]|upper }}</span>
+                {{ session.nombre.split()[0] }} <span class="arrow">▾</span>
+            </button>
+            <div class="dropdown-menu dropdown-right">
+                <div class="dropdown-user-header">
+                    <strong>{{ session.nombre }}</strong>
+                    <small>👤 Usuario</small>
+                </div>
+                <div class="dropdown-divider"></div>
+                <a href="{{ url_for('perfil') }}" class="dropdown-item">🔧 Mi Perfil</a>
+                <div class="dropdown-divider"></div>
+                <a href="{{ url_for('logout') }}" class="dropdown-item danger">🚪 Cerrar Sesión</a>
+            </div>
+        </div>
+    </div>
+    <button class="hamburger" onclick="toggleMobileMenu()">☰</button>
+</nav>
+{% endif %}
+
+<div class="page-wrapper">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-container">
+        {% for cat, msg in messages %}
+        <div class="flash flash-{{ cat }}">{{ msg }}<button onclick="this.parentElement.remove()">×</button></div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+</div>
+
+{% else %}
+    {% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% if session.user_id %}
+<script>
+(function pollBadge() {
+    function update() {
+        fetch('/api/mensajes/no-leidos')
+            .then(r => r.json()).then(d => {
+                ['nav-badge-admin','nav-badge-user'].forEach(function(id) {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    if (d.count > 0) {
+                        el.textContent = d.count > 99 ? '99+' : d.count;
+                        el.style.display = 'inline-flex';
+                    } else {
+                        el.style.display = 'none';
+                    }
+                });
+            }).catch(function(){});
+    }
+    update();
+    setInterval(update, 30000);
+})();
+</script>
+{% endif %}
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

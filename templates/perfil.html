@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}Mi Perfil - AgendaPro{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>👤 Mi Perfil</h1>
+</div>
+<div class="dashboard-grid">
+    <div class="card">
+        <div class="card-header"><h3>📋 Información Personal</h3></div>
+        <div class="card-body">
+            <div class="profile-info">
+                <div class="profile-avatar">{{ user.nombre_completo[0] }}</div>
+                <div>
+                    <h2>{{ user.nombre_completo }}</h2>
+                    <p>@{{ user.username }} · {{ user.email }}</p>
+                    <span class="badge badge-{{ 'admin' if user.rol_nombre == 'administrador' else 'user' }}">{{ user.rol_nombre }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3>🔐 Cambiar Contraseña</h3></div>
+        <div class="card-body">
+            <form action="{{ url_for('cambiar_password') }}" method="POST" class="auth-form">
+                <div class="form-group">
+                    <label>Contraseña Actual</label>
+                    <input type="password" name="password_actual" required>
+                </div>
+                <div class="form-group">
+                    <label>Nueva Contraseña</label>
+                    <input type="password" name="password_nueva" required oninput="checkStrength(this.value)">
+                    <div class="pwd-strength"><div class="pwd-bar" id="pwdBar"></div></div>
+                </div>
+                <div class="form-group">
+                    <label>Confirmar Nueva Contraseña</label>
+                    <input type="password" name="password_confirm" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Actualizar Contraseña</button>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+function checkStrength(val) {
+    let score = 0;
+    if (val.length >= 8) score++;
+    if (/[A-Z]/.test(val)) score++;
+    if (/[a-z]/.test(val)) score++;
+    if (/\d/.test(val)) score++;
+    if (/[!@#$%^&*(),.?":{}|<>_\-]/.test(val)) score++;
+    const bar = document.getElementById('pwdBar');
+    const colors = ['#ef4444','#f97316','#eab308','#84cc16','#22c55e'];
+    bar.style.width = (score * 20) + '%';
+    bar.style.background = colors[score-1] || '#e5e7eb';
+}
+</script>
+{% endblock %}

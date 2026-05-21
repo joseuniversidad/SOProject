@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+{% block title %}Mi Agenda — AgendaPro{% endblock %}
+
+{% block content %}
+
+<!-- ══ HERO USUARIO ══ -->
+<div class="udb-hero">
+    <div class="udb-hero-blob udb-blob-1"></div>
+    <div class="udb-hero-blob udb-blob-2"></div>
+    <div class="udb-hero-blob udb-blob-3"></div>
+
+    <div class="udb-hero-body">
+        <div class="udb-hero-left">
+            <div class="udb-avatar" id="heroAvatar">{{ session.nombre[0]|upper }}</div>
+            <div class="udb-hero-text">
+                <p class="udb-greeting" id="heroGreeting">¡Hola!</p>
+                <h1 class="udb-name">{{ session.nombre }}</h1>
+                <div class="udb-meta">
+                    <span class="udb-role-pill">👤 Usuario</span>
+                    <span class="udb-date" id="heroDate"></span>
+                </div>
+            </div>
+        </div>
+        <div class="udb-hero-right">
+            <a href="{{ url_for('agregar_contacto') }}" class="udb-cta-primary">➕ Nuevo Contacto</a>
+            <a href="{{ url_for('listar_contactos') }}" class="udb-cta-secondary">📋 Ver Todos</a>
+        </div>
+    </div>
+
+    <!-- Mini stats inline en el hero -->
+    <div class="udb-hero-stats">
+        <div class="udb-hstat">
+            <span class="udb-hstat-icon">👥</span>
+            <div>
+                <span class="udb-hstat-num" data-count="{{ total_contactos }}">{{ total_contactos }}</span>
+                <span class="udb-hstat-lbl">Contactos</span>
+            </div>
+        </div>
+        <div class="udb-hstat-div"></div>
+        <div class="udb-hstat">
+            <span class="udb-hstat-icon">🏷️</span>
+            <div>
+                <span class="udb-hstat-num" data-count="{{ total_categorias }}">{{ total_categorias }}</span>
+                <span class="udb-hstat-lbl">Categorías</span>
+            </div>
+        </div>
+        <div class="udb-hstat-div"></div>
+        <div class="udb-hstat">
+            <span class="udb-hstat-icon">⭐</span>
+            <div>
+                <span class="udb-hstat-num" data-count="{{ favoritos }}">{{ favoritos }}</span>
+                <span class="udb-hstat-lbl">Favoritos</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══ ACCESOS RÁPIDOS ══ -->
+<div class="udb-quick-grid" data-reveal data-delay="0">
+    <a href="{{ url_for('agregar_contacto') }}" class="udb-quick udb-q-green">
+        <span class="udb-q-icon">➕</span>
+        <span class="udb-q-label">Agregar</span>
+    </a>
+    <a href="{{ url_for('listar_contactos') }}" class="udb-quick udb-q-blue">
+        <span class="udb-q-icon">📋</span>
+        <span class="udb-q-label">Contactos</span>
+    </a>
+    <a href="{{ url_for('listar_contactos') }}?favoritos=1" class="udb-quick udb-q-yellow">
+        <span class="udb-q-icon">⭐</span>
+        <span class="udb-q-label">Favoritos</span>
+    </a>
+    <a href="{{ url_for('gestionar_categorias') }}" class="udb-quick udb-q-violet">
+        <span class="udb-q-icon">🏷️</span>
+        <span class="udb-q-label">Categorías</span>
+    </a>
+    <a href="{{ url_for('exportar_csv') }}" class="udb-quick udb-q-teal">
+        <span class="udb-q-icon">📤</span>
+        <span class="udb-q-label">Exportar</span>
+    </a>
+    <a href="{{ url_for('papelera') }}" class="udb-quick udb-q-red">
+        <span class="udb-q-icon">🗑️</span>
+        <span class="udb-q-label">Papelera</span>
+    </a>
+</div>
+
+<!-- ══ GRID PRINCIPAL ══ -->
+<div class="udb-main-grid">
+
+    <!-- ── Contactos recientes ── -->
+    <div class="udb-card" data-reveal data-delay="0">
+        <div class="udb-card-head udb-head-blue">
+            <div class="udb-head-icon">🕐</div>
+            <div>
+                <div class="udb-head-title">Contactos Recientes</div>
+                <div class="udb-head-sub">Últimos agregados o modificados</div>
+            </div>
+            <a href="{{ url_for('agregar_contacto') }}" class="udb-head-btn">+ Agregar</a>
+        </div>
+        <div class="udb-card-body">
+            {% if recientes %}
+            <div class="udb-contact-list">
+                {% for c in recientes %}
+                <div class="udb-contact-row">
+                    <div class="udb-contact-av">
+                        {% if c.imagen_path %}
+                        <img src="{{ url_for('static', filename='uploads/' + c.imagen_path) }}" alt="{{ c.nombre }}">
+                        {% else %}
+                        <span>{{ c.nombre[0] }}{{ (c.apellido or '')[0] }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="udb-contact-info">
+                        <strong>{{ c.nombre }} {{ c.apellido or '' }}</strong>
+                        <small>{{ c.telefono or c.email or 'Sin datos de contacto' }}</small>
+                    </div>
+                    {% if c.favorito %}<span class="udb-fav">⭐</span>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="udb-empty">
+                <div class="udb-empty-icon">📭</div>
+                <p>Aún no tienes contactos.</p>
+                <a href="{{ url_for('agregar_contacto') }}" class="btn btn-primary btn-sm">Agregar primero</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ── Por categoría ── -->
+    <div class="udb-card" data-reveal data-delay="80">
+        <div class="udb-card-head udb-head-violet">
+            <div class="udb-head-icon">📊</div>
+            <div>
+                <div class="udb-head-title">Por Categoría</div>
+                <div class="udb-head-sub">Distribución de tus contactos</div>
+            </div>
+        </div>
+        <div class="udb-card-body">
+            {% if por_categoria %}
+            <div class="udb-cat-bars">
+                {% set max_val = por_categoria[0].total if por_categoria else 1 %}
+                {% for cat in por_categoria %}
+                <div class="udb-cat-row">
+                    <div class="udb-cat-label">
+                        <span class="udb-cat-ic" style="background:{{ cat.color }}22;color:{{ cat.color }}">{{ cat.icono or '📁' }}</span>
+                        <span class="udb-cat-name">{{ cat.nombre }}</span>
+                        <span class="udb-cat-num" style="color:{{ cat.color }}">{{ cat.total }}</span>
+                    </div>
+                    <div class="udb-cat-track">
+                        <div class="cat-bar-fill" style="width:{{ (cat.total/(max_val or 1)*100)|int }}%;background:{{ cat.color }}"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="udb-empty">
+                <div class="udb-empty-icon">🏷️</div>
+                <p>Sin datos de categorías aún.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ── Cumpleaños ── -->
+    <div class="udb-card" data-reveal data-delay="60">
+        <div class="udb-card-head udb-head-pink">
+            <div class="udb-head-icon">🎂</div>
+            <div>
+                <div class="udb-head-title">Cumpleaños Próximos</div>
+                <div class="udb-head-sub">No olvides felicitarlos</div>
+            </div>
+        </div>
+        <div class="udb-card-body">
+            {% if cumpleanos %}
+            <div class="udb-bday-list">
+                {% for c in cumpleanos %}
+                <div class="udb-bday-item">
+                    <div class="udb-bday-circle">
+                        <span>🎂</span>
+                    </div>
+                    <div class="udb-bday-info">
+                        <strong>{{ c.nombre }} {{ c.apellido or '' }}</strong>
+                        <small>{{ c.fecha_cumpleanos }}</small>
+                    </div>
+                    <div class="udb-bday-ribbon">🎉</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="udb-empty">
+                <div class="udb-empty-icon">🎂</div>
+                <p>No hay cumpleaños registrados.</p>
+                <small>Agrégalos al crear o editar un contacto.</small>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ── Tip del día ── -->
+    <div class="udb-card udb-tip-card" data-reveal data-delay="120">
+        <div class="udb-tip-body">
+            <div class="udb-tip-icon" id="tipIcon">💡</div>
+            <div class="udb-tip-text">
+                <div class="udb-tip-title">Sabías que…</div>
+                <p class="udb-tip-msg" id="tipMsg">Puedes exportar todos tus contactos a CSV desde el menú "Mis Contactos".</p>
+            </div>
+        </div>
+        <button class="udb-tip-next" onclick="nextTip()">Siguiente →</button>
+    </div>
+
+</div><!-- /udb-main-grid -->
+
+<script>
+// Greeting by time
+(function(){
+    const h = new Date().getHours();
+    const greet = h < 12 ? '☀️ ¡Buenos días,' : h < 19 ? '🌤️ ¡Buenas tardes,' : '🌙 ¡Buenas noches,';
+    document.getElementById('heroGreeting').textContent = greet;
+    const d = new Date();
+    const opts = { weekday:'long', year:'numeric', month:'long', day:'numeric' };
+    document.getElementById('heroDate').textContent = d.toLocaleDateString('es-GT', opts);
+})();
+
+// Tips rotator
+const TIPS = [
+    { icon:'💡', msg:'Puedes exportar todos tus contactos a CSV desde "Mis Contactos → Exportar CSV".' },
+    { icon:'⭐', msg:'Marca tus contactos más importantes como favoritos para encontrarlos rápidamente.' },
+    { icon:'📂', msg:'Filtra contactos por categoría usando el menú "Mis Contactos → Por Categoría".' },
+    { icon:'🎂', msg:'Registra la fecha de cumpleaños de tus contactos para que aparezcan en el dashboard.' },
+    { icon:'🔍', msg:'Usa la barra de búsqueda para encontrar contactos por nombre, teléfono o email.' },
+    { icon:'🗑️', msg:'Los contactos eliminados van a la papelera y puedes recuperarlos cuando quieras.' },
+    { icon:'📸', msg:'Agrega una foto de perfil a tus contactos para identificarlos más fácilmente.' },
+];
+let tipIdx = 0;
+function nextTip() {
+    tipIdx = (tipIdx + 1) % TIPS.length;
+    const t = TIPS[tipIdx];
+    const icon = document.getElementById('tipIcon');
+    const msg  = document.getElementById('tipMsg');
+    icon.style.transform = 'scale(0)';
+    msg.style.opacity = '0';
+    setTimeout(() => {
+        icon.textContent = t.icon;
+        msg.textContent  = t.msg;
+        icon.style.transform = 'scale(1)';
+        msg.style.opacity    = '1';
+    }, 180);
+}
+document.getElementById('tipIcon').style.transition = 'transform .18s';
+document.getElementById('tipMsg').style.transition  = 'opacity .18s';
+</script>
+{% endblock %}
