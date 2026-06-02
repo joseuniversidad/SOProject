@@ -981,11 +981,16 @@ def correos_enviados():
         enviados_ok = sum(1 for c in correos if c['enviado_ok'])
         con_adjunto = sum(1 for c in correos if c['tiene_adjunto'])
         sin_leer    = sum(1 for r in recibidos_rows if not r['leido'])
+        contactos   = conn.execute(
+            "SELECT id, nombre, apellido, email FROM contactos WHERE usuario_id=? AND eliminado=0 AND email IS NOT NULL AND email != '' ORDER BY nombre",
+            (uid,)
+        ).fetchall()
     return render_template('correos_enviados.html',
         correos=correos, total=total,
         enviados_ok=enviados_ok, con_adjunto=con_adjunto,
         es_admin=(rol == 'administrador'),
-        recibidos_map=recibidos_map, sin_leer=sin_leer)
+        recibidos_map=recibidos_map, sin_leer=sin_leer,
+        contactos=contactos)
 
 
 @app.route('/correos/sincronizar-ajax', methods=['POST'])
@@ -2162,4 +2167,6 @@ if __name__ == '__main__':
     print("  Correos: EMAIL_ENABLED =", EMAIL_ENABLED)
     print("=" * 60)
     app.run(debug=True, host='0.0.0.0', port=5000)
+    
+
     

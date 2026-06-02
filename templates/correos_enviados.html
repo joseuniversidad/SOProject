@@ -3,6 +3,73 @@
 
 {% block content %}
 
+<!-- ══ MODAL NUEVO CORREO ══ -->
+<div id="modal-compose" class="modal" style="display:none">
+    <div class="modal-box msg-compose-box" style="max-width:560px">
+        <div class="msg-compose-header">
+            <div class="msg-compose-header-left">
+                <span class="msg-compose-icon">✉️</span>
+                <div>
+                    <h3>Nuevo Correo</h3>
+                    <p>Enviar correo externo a un contacto</p>
+                </div>
+            </div>
+            <button class="msg-compose-close" onclick="cerrarCompose()">✕</button>
+        </div>
+        <form action="{{ url_for('responder_correo') }}" method="POST" enctype="multipart/form-data" id="form-compose">
+            <div class="msg-compose-body">
+
+                <!-- Seleccionar contacto o escribir email manualmente -->
+                <div class="msg-compose-field">
+                    <label>👤 Destinatario (contacto)</label>
+                    <select id="compose-contacto" onchange="seleccionarContacto(this)">
+                        <option value="">— Selecciona un contacto —</option>
+                        {% for c in contactos %}
+                        <option value="{{ c.email }}" data-nombre="{{ c.nombre }} {{ c.apellido or '' }}">
+                            {{ c.nombre }} {{ c.apellido or '' }} — {{ c.email }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="msg-compose-field">
+                    <label>📧 O escribe el email directamente</label>
+                    <input type="email" name="destinatario_email" id="compose-email"
+                           placeholder="correo@ejemplo.com" required>
+                </div>
+                <input type="hidden" name="destinatario_nombre" id="compose-nombre">
+
+                <div class="msg-compose-field">
+                    <label>📌 Asunto</label>
+                    <input type="text" name="asunto" id="compose-asunto"
+                           placeholder="Escribe el asunto…" required>
+                </div>
+
+                <div class="msg-compose-field">
+                    <label>✍️ Mensaje</label>
+                    <textarea name="cuerpo" id="compose-cuerpo" rows="6"
+                              placeholder="Escribe tu mensaje…" required></textarea>
+                </div>
+
+                <div class="msg-compose-field">
+                    <label>📎 Adjunto (opcional)</label>
+                    <label class="ce-ir-file-label" for="compose-archivo" style="cursor:pointer;display:inline-flex;align-items:center;gap:.4rem;padding:.45rem .9rem;border:1px solid var(--border);border-radius:8px;font-size:.85rem">
+                        📎 Seleccionar archivo
+                        <input type="file" name="archivo" id="compose-archivo" style="display:none"
+                               onchange="document.getElementById('compose-fname').textContent = this.files[0]?.name || ''">
+                    </label>
+                    <span id="compose-fname" style="font-size:.8rem;color:var(--text3);margin-left:.5rem"></span>
+                </div>
+            </div>
+
+            <div class="msg-compose-footer">
+                <button type="button" class="btn btn-secondary" onclick="cerrarCompose()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">📨 Enviar Correo</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- ══ HERO ══ -->
 <div class="ce-hero" data-reveal data-delay="0">
     <div class="ce-hero-blob ce-blob-a"></div>
@@ -31,6 +98,7 @@
                 {% endif %}
             </div>
             <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+                <button class="ce-compose-btn" onclick="abrirCompose()">✉️ Nuevo Correo</button>
                 <button class="ce-sync-btn" id="sync-btn" onclick="syncNow()">🔄 Sincronizar</button>
                 <a href="{{ url_for('papelera_correos') }}" class="ce-sync-btn" style="text-decoration:none">🗑️ Papelera</a>
             </div>
@@ -158,9 +226,51 @@
 </div>
 {% endif %}
 
+<style>
+.ce-compose-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    background: linear-gradient(135deg, #3b5bdb, #7c3aed);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: .55rem 1.2rem;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(59,91,219,.35);
+    transition: transform .15s, box-shadow .15s;
+}
+.ce-compose-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59,91,219,.45); }
+</style>
+
 <script>
 const _senderName = {{ session.nombre | tojson }};
 const _senderRol  = {{ session.rol   | tojson }};
+
+// ─── Modal Nuevo Correo ───────────────────────────────────────
+function abrirCompose() {
+    document.getElementById('modal-compose').style.display = 'flex';
+    document.getElementById('compose-email').focus();
+}
+function cerrarCompose() {
+    document.getElementById('modal-compose').style.display = 'none';
+    document.getElementById('form-compose').reset();
+    document.getElementById('compose-fname').textContent = '';
+}
+function seleccionarContacto(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    if (opt && opt.value) {
+        document.getElementById('compose-email').value  = opt.value;
+        document.getElementById('compose-nombre').value = opt.dataset.nombre || '';
+    }
+}
+// Cerrar modal al click fuera
+document.addEventListener('DOMContentLoaded', function() {
+    const m = document.getElementById('modal-compose');
+    if (m) m.addEventListener('click', function(e) { if (e.target === this) cerrarCompose(); });
+});
 
 // ─── Toggle reply box ───────────────────────────────────────
 function toggleReply(id, email, nombre, asunto, cid) {
